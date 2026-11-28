@@ -144,47 +144,57 @@ package codetracer_ruby_recorder:
       else:
         appendRegisteredActionToolIdentityRefs(action.id, ["gcc"])
 
-    # ct-print imports the trace-format-nim package's nimble ``requires``
-    # (``stew``, ``results``). They are compiled from the pinned sibling
-    # checkouts named here and from nowhere else: ``buildCtPrint`` passes
-    # ``--noNimblePath`` with these directories, and Reprobuild compiles Nim on
-    # a scratch HOME, so the user's ``~/.nimble`` (which the cargo build's
-    # ``build.rs`` populates) is never visible to this edge. That is also why
-    # the edge no longer needs ordering after the cargo build.
-    const nimDependencyRoots = ["../nim-stew", "../nim-results"]
-    var nimDependencyDirs: seq[string] = @[]
-    for dependencyRoot in nimDependencyRoots:
-      nimDependencyDirs.add(normalizedPath(activeProviderProjectRoot() / dependencyRoot))
-    let decoder = buildCtPrint(nimRoot, nimDependencyDirs = nimDependencyDirs)
-    let testInputs = @["test/*.rb", "test/programs", "test/fixtures",
-      "gems/*/*.gemspec", "gems/*/lib", "gems/*/bin",
-      "gems/*/README.md", "gems/codetracer-ruby-recorder/ext/native_tracer/extconf.rb",
-      "tests", "Justfile", "version.txt",
-      "Gemfile", "Gemfile.lock", extension, ctPrintPath(nimRoot)]
-    let testEnv = @[("TMPDIR", activeProviderProjectRoot() / ".repro/build/ruby-test-tmp")]
-    # This checks the actual supplied Ruby ABI; a mismatch is an explicit
-    # provisioning failure, never an ambient Ruby fallback or skipped suite.
-    let abi = rubyAction("ruby-recorder-sdk", "codetracer-ruby-recorder.ruby-abi", @[
-      "-rrbconfig", "-e", "abort('Ruby version mismatch') unless RUBY_VERSION == '3.4.8'; abort('Ruby DLEXT mismatch') unless RbConfig::CONFIG.fetch('DLEXT') == '" & dlext & "'"],
-      @[extensionCopy, decoder], @[extension, ctPrintPath(nimRoot)])
-    let gemCompilerRefs =
-      when defined(linux): @["gcc", "clang", "pkg-config", "openssl"]
-      elif defined(macosx): @["clang", "pkg-config", "openssl"]
-      else: @["gcc"]
-    let gemInstall = rubyAction("ruby-recorder-sdk", "codetracer-ruby-recorder.gem-installation",
-      @["-Itest", "test/gem_installation.rb"], @[abi, testsRun.action], testInputs,
-      outputs = @["gems/codetracer-ruby-recorder/codetracer-ruby-recorder-" & readFile("version.txt").strip & ".gem",
-        "gems/codetracer-pure-ruby-recorder/codetracer-pure-ruby-recorder-" & readFile("version.txt").strip & ".gem"],
-      extraEnv = testEnv,
-      refs = @["just", "cargo", "rustc", "nim", "nimble", "git", "bash",
-        "capnp", "zstd", "cp", "mv", "rm", "readlink"] & gemCompilerRefs)
-    let fullRuby = rubyAction("ruby-recorder-sdk", "codetracer-ruby-recorder.ruby-full-suite",
-      @["-Itest", "-e", "Dir[\"test/test_*.rb\"].each { |f| require File.expand_path(f) }"],
-      @[gemInstall], testInputs, extraEnv = testEnv)
-    let guard = rubyAction("bash", "codetracer-ruby-recorder.cli-convention",
-      @["tests/verify-cli-convention-no-silent-skip.sh"], @[fullRuby], testInputs,
-      refs = @["ruby-recorder-sdk", "dirname", "grep"])
-    discard collect("test", @[guard])
+    # Reprobuild runs every ``build:`` body once more while the provider
+    # starts, with no request and so no project root
+    # (``activeProviderProjectRoot()`` is empty). Only a real invocation
+    # registers this package's graph: the startup pass's registrations are
+    # reset before it. The decoder's dependency directories are absolute paths
+    # under the project root, and ``buildCtPrint`` refuses any other, so in the
+    # startup pass the decoder and the tests that need it are not constructed.
+    # ``providerStartupBodyActive()`` says which pass this is; an empty root
+    # during a real invocation is a planning fault, so it is not tested for.
+    if not providerStartupBodyActive():
+      # ct-print imports the trace-format-nim package's nimble ``requires``
+      # (``stew``, ``results``). They are compiled from the pinned sibling
+      # checkouts named here and from nowhere else: ``buildCtPrint`` passes
+      # ``--noNimblePath`` with these directories, and Reprobuild compiles Nim on
+      # a scratch HOME, so the user's ``~/.nimble`` (which the cargo build's
+      # ``build.rs`` populates) is never visible to this edge. That is also why
+      # the edge no longer needs ordering after the cargo build.
+      const nimDependencyRoots = ["../nim-stew", "../nim-results"]
+      var nimDependencyDirs: seq[string] = @[]
+      for dependencyRoot in nimDependencyRoots:
+        nimDependencyDirs.add(normalizedPath(activeProviderProjectRoot() / dependencyRoot))
+      let decoder = buildCtPrint(nimRoot, nimDependencyDirs = nimDependencyDirs)
+      let testInputs = @["test/*.rb", "test/programs", "test/fixtures",
+        "gems/*/*.gemspec", "gems/*/lib", "gems/*/bin",
+        "gems/*/README.md", "gems/codetracer-ruby-recorder/ext/native_tracer/extconf.rb",
+        "tests", "Justfile", "version.txt",
+        "Gemfile", "Gemfile.lock", extension, ctPrintPath(nimRoot)]
+      let testEnv = @[("TMPDIR", activeProviderProjectRoot() / ".repro/build/ruby-test-tmp")]
+      # This checks the actual supplied Ruby ABI; a mismatch is an explicit
+      # provisioning failure, never an ambient Ruby fallback or skipped suite.
+      let abi = rubyAction("ruby-recorder-sdk", "codetracer-ruby-recorder.ruby-abi", @[
+        "-rrbconfig", "-e", "abort('Ruby version mismatch') unless RUBY_VERSION == '3.4.8'; abort('Ruby DLEXT mismatch') unless RbConfig::CONFIG.fetch('DLEXT') == '" & dlext & "'"],
+        @[extensionCopy, decoder], @[extension, ctPrintPath(nimRoot)])
+      let gemCompilerRefs =
+        when defined(linux): @["gcc", "clang", "pkg-config", "openssl"]
+        elif defined(macosx): @["clang", "pkg-config", "openssl"]
+        else: @["gcc"]
+      let gemInstall = rubyAction("ruby-recorder-sdk", "codetracer-ruby-recorder.gem-installation",
+        @["-Itest", "test/gem_installation.rb"], @[abi, testsRun.action], testInputs,
+        outputs = @["gems/codetracer-ruby-recorder/codetracer-ruby-recorder-" & readFile("version.txt").strip & ".gem",
+          "gems/codetracer-pure-ruby-recorder/codetracer-pure-ruby-recorder-" & readFile("version.txt").strip & ".gem"],
+        extraEnv = testEnv,
+        refs = @["just", "cargo", "rustc", "nim", "nimble", "git", "bash",
+          "capnp", "zstd", "cp", "mv", "rm", "readlink"] & gemCompilerRefs)
+      let fullRuby = rubyAction("ruby-recorder-sdk", "codetracer-ruby-recorder.ruby-full-suite",
+        @["-Itest", "-e", "Dir[\"test/test_*.rb\"].each { |f| require File.expand_path(f) }"],
+        @[gemInstall], testInputs, extraEnv = testEnv)
+      let guard = rubyAction("bash", "codetracer-ruby-recorder.cli-convention",
+        @["tests/verify-cli-convention-no-silent-skip.sh"], @[fullRuby], testInputs,
+        refs = @["ruby-recorder-sdk", "dirname", "grep"])
+      discard collect("test", @[guard])
     # Preserve the previously published Cargo-only alias for existing callers.
     # The full canonical named collection remains .#test, unshadowed by test/.
     discard collect("cargo-test", @[testsRun.action])
