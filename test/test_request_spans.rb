@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# RS-M6 — request spans in the recorded `.ct` container.
+# Request spans in the recorded `.ct` container.
 #
 # ## Design
 #
@@ -32,7 +32,7 @@
 #   socket. Five requests: two successes, a 404, a 304 and a handler that
 #   RAISES. Sinatra runs with `raise_errors`, so the exception escapes the app
 #   and it is the middleware's own `rescue` that records the span — the branch
-#   the milestone names ("assert spans with error status and error.message").
+#   that matters most ("assert spans with error status and error.message").
 #
 # * `rails_requests_land_in_span_stream` — the Rails demo app, five requests,
 #   two of them to the same parameterised route with different ids. The
@@ -194,7 +194,7 @@ class TestRequestSpans < Minitest::Test
   # `ServerUnderRecorder` bounds every wait itself.
   def setup
     @trace_dirs = []
-    # RS-M12 removed the sidecar writer, so the opt-in that used to switch it
+    # The sidecar writer has been removed, so the opt-in that used to switch it
     # back on is set ON PURPOSE here and pointed at a path nothing else
     # touches.  A recorded session that produces a file at that path has
     # resurrected the write path; asserting on an UNSET variable would only
@@ -245,7 +245,7 @@ class TestRequestSpans < Minitest::Test
     assert_equal SPAN_STATUS_ERROR, not_found['status']
     assert_equal '', meta(not_found, 'error.message')
 
-    # RS-M12 removed the sidecar writer.  `CODETRACER_SPAN_MANIFEST` is SET
+    # The sidecar writer has been removed.  `CODETRACER_SPAN_MANIFEST` is SET
     # for this test (see `setup`), so this asserts the write path is gone
     # rather than merely switched off by default.
     refute File.exist?(@manifest_probe),

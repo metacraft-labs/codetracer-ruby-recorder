@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Verify that the codetracer-ruby-recorder and codetracer-pure-ruby-recorder
-# CLIs comply with `codetracer-specs/Recorder-CLI-Conventions.md` (no
-# silent skip — every assertion either passes or fails loudly):
+# CLIs comply with the recorder CLI convention every CodeTracer recorder
+# shares (no silent skip — every assertion either passes or fails loudly):
 #
-#   * `--format` / `-f` is absent from `--help` (CTFS-only — convention §4).
-#   * `CODETRACER_FORMAT` is absent from `--help` (convention §5).
-#   * `--out-dir` and `--version` are present in `--help` (§3).
-#   * `--help` mentions `ct print` (the canonical conversion tool, §4).
+#   * `--format` / `-f` is absent from `--help` (output is CTFS only).
+#   * `CODETRACER_FORMAT` is absent from `--help` (no format env var).
+#   * `--out-dir` and `--version` are present in `--help`.
+#   * `--help` mentions `ct print` (the canonical conversion tool).
 #   * `CODETRACER_RUBY_RECORDER_OUT_DIR` and `CODETRACER_RUBY_RECORDER_DISABLED`
-#     are referenced in source so the env-var fallbacks (§5) cannot
+#     are referenced in source so the env-var fallbacks cannot
 #     regress silently.
 #   * Passing `--format json` (or any other format token) is rejected with
 #     a non-zero exit (i.e. the recorder does not silently accept the flag).

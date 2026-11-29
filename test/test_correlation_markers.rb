@@ -2,11 +2,9 @@
 
 # Correlation markers in the recorded `.ct` container.
 #
-# Spec: `codetracer-specs/Testing/CTFS-Correlation-Marker-Contract.md` §§10,
-# 11a, 11b and `codetracer-specs/GUI/Debugging-Features/Correlation-Markers.md`
-# §2.4 (the programmatic API — the ONLY record-time authoring path; the
-# comment / TOML paths are replay-time mechanisms and cannot be indexed while
-# recording).
+# What is tested is the programmatic marker API — the ONLY record-time
+# authoring path; the comment / TOML paths are replay-time mechanisms and
+# cannot be indexed while recording.
 #
 # ## No mocks
 #
@@ -28,7 +26,7 @@
 #    cosmetic, because a cross-process origin chain resumes its walk on that
 #    NAME in the sending recording, so a marker that dropped it would be visible
 #    with its history unreachable.
-# 2. **A marker mints NO step** (§11a.6). The marker attaches to the enclosing
+# 2. **A marker mints NO step**. The marker attaches to the enclosing
 #    step. Minting one would insert an exec-stream event that no user code
 #    executed and shift every later step index — and spans' `start_step` /
 #    `end_step`, and every other step-addressed coordinate, are measured in
@@ -191,7 +189,7 @@ class CorrelationMarkersTest < Minitest::Test
     end
   end
 
-  # §11a.6 — a marker attaches to the enclosing step and mints none of its own.
+  # A marker attaches to the enclosing step and mints none of its own.
   def test_a_marker_mints_no_step
     marked_container, = record(name: 'steps-marked', marking: true)
     unmarked_container, = record(name: 'steps-unmarked', marking: false)

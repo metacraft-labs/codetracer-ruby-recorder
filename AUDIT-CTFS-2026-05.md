@@ -24,13 +24,13 @@ Pre-2026-05-08, `codetracer-ruby-recorder` exposed `-f` / `--format` with
 `ctfs`, `json`, `binary`, `binaryv0` choices (default `ctfs`) and the
 recorder writer dispatched the events file path on the format
 (`trace.ct` / `trace.json` / `trace.bin`).  This conflicted with the
-tightened `Recorder-CLI-Conventions.md` §4 which mandates **CTFS-only**
+tightened recorder CLI convention, which mandates **CTFS-only**
 output: recorders no longer accept a `--format` flag and `ct print`
 (shipped with `codetracer-trace-format-nim`) is the canonical
 conversion tool for human-readable output.
 
 The Ruby recorder also lacked `CODETRACER_RUBY_RECORDER_DISABLED`
-support (convention §5).
+support (the convention's env-var fallbacks).
 
 This entry records the compliance follow-up applied to both gems on
 2026-05-08:
@@ -81,7 +81,7 @@ This entry records the compliance follow-up applied to both gems on
 
 * The CLI gained `--version` / `-V`, an extended `--help` epilogue
   documenting `ct print` and the env vars, and explicit rejection of
-  `--format` / `-f` (convention §4: there is no format selector even
+  `--format` / `-f` (the convention is CTFS-only: there is no format selector even
   though the pure recorder happens to write JSON; the convention
   forbids the flag itself).
 * `CODETRACER_RUBY_RECORDER_DISABLED=1` short-circuits the same way as
@@ -134,4 +134,8 @@ This entry records the compliance follow-up applied to both gems on
 
 References:
 
-* [`codetracer-specs/Recorder-CLI-Conventions.md`](../codetracer-specs/Recorder-CLI-Conventions.md) §4 (CTFS-only) and §5 (env vars).
+* The CodeTracer recorder CLI convention, which every recorder follows:
+  output is CTFS only (no `--format` flag, no JSON or binary output; `ct print`
+  converts a trace to readable form), and the environment-variable fallbacks
+  are `CODETRACER_RUBY_RECORDER_OUT_DIR` and `CODETRACER_RUBY_RECORDER_DISABLED`
+  (there is no `CODETRACER_FORMAT`).

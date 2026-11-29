@@ -1,4 +1,5 @@
-# Cross-repo siblings cloned by setup-dev-env at workspace-lock-pinned
-# revisions (see codetracer-specs/Testing/Cross-Repo-CI-Integration.md).
+# Cross-repo siblings cloned by setup-dev-env beside this repo, each at the
+# revision the workspace lock pins for the commit under test (not at a
+# branch tip), so a CI run is reproducible.
 codetracer-trace-format
 codetracer-trace-format-nim

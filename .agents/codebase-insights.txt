@@ -39,7 +39,7 @@ Consequences worth remembering:
   supervises each recording with an external timeout, so a regression is a
   failing test rather than a hung suite.
 
-RS-M6 (request spans) — two more things that cost real time:
+Request spans — two more things that cost real time:
 
 * Loading a big framework INSIDE the recording is not viable.
   `require "action_controller/railtie"` under an armed event hook took over
@@ -54,7 +54,7 @@ RS-M6 (request spans) — two more things that cost real time:
   drops `gems/` and `lib/ruby`, which is where Sinatra, Rails, Rack and the
   CodeTracer middleware live, so an eight-request Sinatra session is ~750 steps
   in three files. (The Python recorder needed a whole `trace_filter.toml` for
-  the same milestone.)
+  the same request-span work.)
 
 Correlation markers — the shape to copy, and the one trap:
 

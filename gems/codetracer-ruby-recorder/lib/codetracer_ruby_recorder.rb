@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: MIT
 # Library providing a helper method to execute the native tracer.
 #
-# CLI compliance: this recorder follows
-# `codetracer-specs/Recorder-CLI-Conventions.md`. It is **CTFS-only** (§4):
+# CLI compliance: this recorder follows the CLI convention every CodeTracer
+# recorder shares. It is **CTFS-only**:
 # there is no `--format` flag and no `CODETRACER_FORMAT` environment
 # variable.  Use `ct print` (shipped with `codetracer-trace-format-nim`) to
 # convert recorded `*.ct` traces into JSON or human-readable text.
 #
-# Recognised environment variables (§5):
+# Recognised environment variables:
 #
 # * `CODETRACER_RUBY_RECORDER_OUT_DIR` — fallback for `--out-dir`.
 # * `CODETRACER_RUBY_RECORDER_DISABLED` — set to `1` or `true` to skip
@@ -23,7 +23,7 @@ module CodeTracer
   class RubyRecorder
     # Parse the disabled environment variable, accepting `1` / `true`
     # (case-insensitive) as truthy.  Any other value (including unset)
-    # leaves recording enabled.  Convention §5.
+    # leaves recording enabled, as the shared recorder CLI convention says.
     def self.disabled_via_env?
       raw = ENV['CODETRACER_RUBY_RECORDER_DISABLED']
       return false if raw.nil?
@@ -70,7 +70,7 @@ module CodeTracer
 
       # Reject the legacy --format flag explicitly so callers see a clear
       # failure rather than silently writing CTFS while believing they
-      # asked for JSON or binary.  Convention §4: CTFS-only.
+      # asked for JSON or binary.  The recorder writes CTFS only.
       if argv.any? { |a| a == '--format' || a == '-f' || a.start_with?('--format=') || a.start_with?('-f=') }
         $stderr.puts 'codetracer-ruby-recorder: error: the --format / -f flag has been removed.'
         $stderr.puts '  The recorder always writes CTFS.  Use `ct print` (shipped with'
@@ -93,7 +93,7 @@ module CodeTracer
 
       # CODETRACER_RUBY_RECORDER_DISABLED short-circuits the recorder
       # entirely: the target program still runs (so callers get the same
-      # stdout / exit behaviour) but no trace is written.  Convention §5.
+      # stdout / exit behaviour) but no trace is written.
       if disabled_via_env?
         original_argv = ARGV.dup
         ARGV.clear
@@ -124,8 +124,8 @@ module CodeTracer
     end
 
     # Trace the given Ruby program and write a CTFS bundle to `out_dir`.
-    # The output format is hard-pinned to CTFS — see `Recorder-CLI-Conventions.md`
-    # §4 (CTFS-only).
+    # The output format is hard-pinned to CTFS: the recorder has no JSON or
+    # binary output.
     def self.trace_ruby_file(program, out_dir, program_args = [])
       recorder = RubyRecorder.new(out_dir)
       return 1 unless recorder.available?
@@ -233,7 +233,7 @@ module CodeTracer
         # ext/native_tracer/src/lib.rs::begin_trace which now writes only
         # the CTFS multi-stream container.
         @recorder = CodeTracerNativeRecorder.new(out_dir, :ctfs)
-        # RS-M6: publish the live recorder so middleware in OTHER gems (the
+        # Request spans: publish the live recorder so middleware in OTHER gems (the
         # Rack middleware above all) can append request spans to this
         # container.  Done here rather than in `start` because the span entry
         # points are useful — and harmless — before the event hook is armed.

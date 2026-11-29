@@ -649,8 +649,7 @@ class TraceTest < Minitest::Test
   # the skip list.  When the bug is fixed, remove the entry — the strict
   # assertion will start running again automatically.
   #
-  # Per `metacraft-specs/policies/recorder-test-requirements.md` §1
-  # ("No silent skips"), every skip MUST emit a SKIP: line via Minitest's
+  # No silent skips: every skip MUST emit a SKIP: line via Minitest's
   # `skip` so CI surfaces the deferral.
   NATIVE_SEMANTIC_SKIP = {}.freeze
 
@@ -952,9 +951,10 @@ class TraceTest < Minitest::Test
 
   # ---------------------------------------------------------------------------
   # CTFS-only convention tests (mirror the python / cairo precedent).
-  # See `codetracer-specs/Recorder-CLI-Conventions.md` §4 (CTFS-only) and
-  # §5 (env vars), and `AUDIT-CTFS-2026-05.md` for the recorder-side
-  # follow-up record.
+  # The recorder CLI convention every CodeTracer recorder shares: output is
+  # CTFS only (no `--format`, `ct print` converts), and the env-var fallbacks
+  # are CODETRACER_RUBY_RECORDER_OUT_DIR / _DISABLED.  See
+  # `AUDIT-CTFS-2026-05.md` for the recorder-side follow-up record.
   # ---------------------------------------------------------------------------
 
   NATIVE_RECORDER_BIN = 'gems/codetracer-ruby-recorder/bin/codetracer-ruby-recorder'
@@ -967,7 +967,7 @@ class TraceTest < Minitest::Test
   # evm (Raw byte), js (String / Raw) and python (String / None)
   # precedents — record a real program, then convert the produced CTFS
   # bundle through `ct print` and assert on the decoded representation.
-  # See `Recorder-CLI-Conventions.md` §4 — CTFS-only output, with
+  # Recorders write CTFS-only output, with
   # `ct print` as the canonical conversion tool.
   #
   # Why exact-value assertions matter: the previous `--json` layer only
@@ -1305,7 +1305,7 @@ class TraceTest < Minitest::Test
   end
 
   # `--out-dir` may be omitted when CODETRACER_RUBY_RECORDER_OUT_DIR is set.
-  # Verifies convention §5 for both recorders.
+  # Verifies the env-var fallback for both recorders.
   def test_env_out_dir_used_when_flag_omitted
     [PURE_RECORDER_BIN, NATIVE_RECORDER_BIN].each do |bin|
       next if bin == NATIVE_RECORDER_BIN && !native_extension_built?
@@ -1331,7 +1331,7 @@ class TraceTest < Minitest::Test
 
   # CODETRACER_RUBY_RECORDER_DISABLED=1 short-circuits recording: the
   # target script still runs (so its stdout is preserved) but no
-  # artefact is written.  Convention §5.
+  # artefact is written.
   def test_env_disabled_skips_recording
     [PURE_RECORDER_BIN, NATIVE_RECORDER_BIN].each do |bin|
       next if bin == NATIVE_RECORDER_BIN && !native_extension_built?
@@ -1401,7 +1401,7 @@ class TraceTest < Minitest::Test
   end
 
   # `--format` and `-f` must be rejected with a non-zero exit (no silent
-  # acceptance).  Convention §4.
+  # acceptance): the recorders write CTFS only.
   def test_format_flag_rejected
     [PURE_RECORDER_BIN, NATIVE_RECORDER_BIN].each do |bin|
       next if bin == NATIVE_RECORDER_BIN && !native_extension_built?
@@ -1426,7 +1426,7 @@ class TraceTest < Minitest::Test
   end
 
   # `--help` for both recorders must NOT mention `--format` or
-  # `CODETRACER_FORMAT`.  Convention §§4-5.
+  # `CODETRACER_FORMAT`: there is no format selector.
   def test_no_format_flag_in_help
     [PURE_RECORDER_BIN, NATIVE_RECORDER_BIN].each do |bin|
       Dir.chdir(File.expand_path('..', __dir__)) do
@@ -1439,7 +1439,7 @@ class TraceTest < Minitest::Test
   end
 
   # `--help` for both recorders must mention `ct print` (the canonical
-  # conversion tool, convention §4).
+  # conversion tool for CTFS traces).
   def test_help_mentions_ct_print
     [PURE_RECORDER_BIN, NATIVE_RECORDER_BIN].each do |bin|
       Dir.chdir(File.expand_path('..', __dir__)) do

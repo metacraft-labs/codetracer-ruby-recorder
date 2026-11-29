@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# A minimal, SINGLE-THREADED HTTP server for a Rack app (RS-M6).
+# A minimal, SINGLE-THREADED HTTP server for a Rack app (request-span demo).
 #
 # Used by `serve.rb` to serve the demo apps under the recorder.  It exists
 # instead of WEBrick / Puma for three reasons:

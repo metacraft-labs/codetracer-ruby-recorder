@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-# The pure recorder's exit status follows Recorder-CLI-Conventions.md §6:
+# The pure recorder's exit status follows the recorder CLI convention every
+# CodeTracer recorder shares:
 # 0 only when the recording completed, the target program's own status
 # passed through, and exit 1 for a recorder error. Each case runs a real
 # Ruby subprocess under the real recorder CLI and, where the outcome
@@ -124,8 +125,8 @@ class PureRecorderExitStatusTest < Minitest::Test
   end
 
   # Writing the trace is the recorder's job; when it fails the recorder
-  # exits 1 whatever the program's status was (§6: "regardless of the
-  # target program's exit code").
+  # exits 1 whatever the program's status was ("regardless of the
+  # target program's exit code", as the convention puts it).
   def test_trace_write_failure_exits_one_even_when_the_program_exits_non_zero
     program = write_program('exit3.rb', "exit 3\n")
     blocker = File.join(@root, 'not-a-directory')

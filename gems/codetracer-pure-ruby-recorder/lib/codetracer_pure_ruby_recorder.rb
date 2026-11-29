@@ -51,8 +51,8 @@ module CodeTracer
 
     # Parse the disabled environment variable, accepting `1` / `true`
     # (case-insensitive) as truthy.  Any other value (including unset)
-    # leaves recording enabled.  Convention §5
-    # (`Recorder-CLI-Conventions.md`).
+    # leaves recording enabled, as the recorder CLI convention every
+    # CodeTracer recorder shares says.
     def self.disabled_via_env?
       raw = ENV['CODETRACER_RUBY_RECORDER_DISABLED']
       return false if raw.nil?
@@ -104,8 +104,8 @@ module CodeTracer
 
       # Reject the legacy --format flag explicitly so callers see a clear
       # failure rather than silently writing the default format while
-      # believing they asked for something else.  Convention §4: CTFS-only;
-      # the pure recorder has no format selector either way.
+      # believing they asked for something else.  No recorder accepts a
+      # format selector, and the pure recorder has none either way.
       if argv.any? { |a| a == '--format' || a == '-f' || a.start_with?('--format=') || a.start_with?('-f=') }
         $stderr.puts 'codetracer-pure-ruby-recorder: error: the --format / -f flag is not accepted.'
         $stderr.puts '  The native recorder writes CTFS; this pure fallback writes the legacy'
@@ -129,7 +129,7 @@ module CodeTracer
 
       # CODETRACER_RUBY_RECORDER_DISABLED short-circuits the recorder
       # entirely: the target program still runs (so callers get the same
-      # stdout / exit behaviour) but no trace is written.  Convention §5.
+      # stdout / exit behaviour) but no trace is written.
       if disabled_via_env?
         original_argv = ARGV.dup
         ARGV.clear
@@ -159,7 +159,7 @@ module CodeTracer
       tracer.ignore('<internal:')
       tracer.ignore('gems/')
 
-      # Exit status (Recorder-CLI-Conventions.md §6), the same as the native
+      # Exit status (the shared recorder CLI convention), the same as the native
       # recorder's: an exception the traced program leaves uncaught, its
       # `exit` status, and an internal recorder error raised while it runs
       # all propagate, so the process ends as `ruby <program>` would
@@ -217,7 +217,7 @@ module CodeTracer
       @debug = debug
       @call_depth = 0
       @record.debug = debug if @record.respond_to?(:debug=)
-      # M16a: Assignment-event reconstructor.  We attach a variable
+      # Assignment-event reconstructor.  We attach a variable
       # resolver that delegates id minting to TraceRecord so the
       # reconstructor stays decoupled from the recorder's id tables.
       @assignment_reconstructor = AssignmentReconstructor.new
@@ -260,7 +260,7 @@ module CodeTracer
         enable_tracepoints
       end
 
-      # M16a: emit BindVariable + Assignment events for block
+      # Emit BindVariable + Assignment events for block
       # parameters when a block is entered (`xs.each do |x| ... end`).
       # The MRI `:call` tracepoint does *not* fire on blocks; only
       # `:b_call` does, so without this we'd miss block-arg binding
@@ -355,7 +355,7 @@ module CodeTracer
         arg_records = prepare_args(tp)
         @record.register_step(tp.path, tp.lineno)
         @record.register_call(tp.path, tp.lineno, method_name, arg_records)
-        # M16a: emit BindVariable + Assignment events for each
+        # Emit BindVariable + Assignment events for each
         # parameter so the db-backend can resolve parameter-binding
         # hops as Path A (confidence 1.0) without re-deriving them
         # from the call site.  The block-arg variant of TracePoint
@@ -366,8 +366,8 @@ module CodeTracer
         # Notify the reconstructor before draining events so the
         # `last_call_key` it stamps onto FunctionReturn shapes
         # references this call.  CallKey here is the count of
-        # CallRecords emitted so far (1-indexed to match the M14
-        # `CallKey(1)` convention; the recorder mints them
+        # CallRecords emitted so far (1-indexed to match the trace
+        # format's `CallKey(1)` convention; the recorder mints them
         # sequentially as Call events are appended to `@events`).
         @assignment_reconstructor.note_call(@call_depth)
         events = @assignment_reconstructor.on_call(
@@ -393,7 +393,7 @@ module CodeTracer
         # (Nikola Gamzakov showed me some examples)
         @record.register_variable("<return_value>", return_value)
         @record.events << [:Return, ReturnRecord.new(return_value)]
-        # M16a: drop the frame's reconstructor state so the
+        # Drop the frame's reconstructor state so the
         # `@frames` hash doesn't grow unbounded.
         @assignment_reconstructor.on_return(tp.binding, tp.path)
       end
@@ -402,11 +402,11 @@ module CodeTracer
     def record_step(tp)
       if self.tracks_call?(tp)
         @record.register_step(tp.path, tp.lineno)
-        # M16a: run the assignment reconstructor BEFORE recording
+        # Run the assignment reconstructor BEFORE recording
         # the per-line variable snapshot.  The reconstructor diffs
         # the previous frame state against the current binding's
         # locals, then emits BindVariable + Assignment events for
-        # every changed name.  Per spec §6.1, these must precede
+        # every changed name.  These must precede
         # the Value events for the same variables so the
         # db-backend Path A pass sees the explicit hop before
         # observing the new value.

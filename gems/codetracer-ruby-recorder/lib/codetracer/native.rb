@@ -6,7 +6,7 @@
 # never sees the recorder object, so both need a process-wide seam that is a
 # no-op when nothing is being recorded.
 #
-#   * **Spans** (RS-M6) — bounded, labeled intervals of execution, written by
+#   * **Spans** — bounded, labeled intervals of execution, written by
 #     `CodeTracer::Rack::Middleware` in a different gem.
 #   * **Correlation markers** — boundary crossings declared by the traced
 #     program itself; see the section further down.
@@ -14,11 +14,10 @@
 # ## Spans
 #
 # A *span* is a bounded, labeled interval of execution — an HTTP request, a
-# process, a test.  Since RS-M1 the trace container carries them in its own
-# `spans.dat` / `spans.idx` stream (spec:
-# `codetracer-specs/Trace-Files/CTFS-Request-Span-Streams.md`), and since this
-# milestone `CodeTracer::Rack::Middleware` writes there instead of appending to
-# a `codetracer_spans.jsonl` sidecar.
+# process, a test.  The trace container carries them in its own
+# `spans.dat` / `spans.idx` stream, and `CodeTracer::Rack::Middleware` writes
+# there instead of appending to a `codetracer_spans.jsonl` sidecar (as it once
+# did).
 #
 # The difference that matters is *binding*: a sidecar span was a row of HTTP
 # metadata with no way back into the recording, while a span record names a
@@ -53,8 +52,8 @@ require 'fileutils'
 
 module CodeTracer
   module Native
-    # Wire values of a span record's `status` byte
-    # (`CTFS-Request-Span-Streams.md` §"Record Model").
+    # Wire values of a span record's `status` byte, as the trace format's
+    # span record defines them.
     SPAN_STATUS_UNKNOWN = 0
     SPAN_STATUS_OK = 1
     SPAN_STATUS_ERROR = 2
@@ -195,8 +194,7 @@ module CodeTracer
       # recording cover span X?" through the container's `corrmark.ns` index
       # instead of decoding the event stream.
       #
-      # Public spellings per
-      # `codetracer-specs/GUI/Debugging-Features/Correlation-Markers.md` §2.4:
+      # The public spellings, shared by every recorder's programmatic API:
       #
       #   CodeTracer::Native.mark_correlation_send('order-processing',
       #                                            key: msg.id, show: msg.body,
@@ -218,8 +216,7 @@ module CodeTracer
       #    the middleware's own strings.)
       # 2. **It does not cache boundary-label ids.**  Interning lives in the
       #    shared writer library on purpose: a per-recorder label cache is
-      #    exactly the drift the shared API exists to prevent
-      #    (`CTFS-Correlation-Marker-Contract.md` §11a.4).  A caller with a hot
+      #    exactly the drift the shared API exists to prevent.  A caller with a hot
       #    boundary hoists {ensure_marker_id} itself and passes `marker_id:`.
       # 3. **It does not build the payload.**  Field names, the `corrmark.ns`
       #    index and the send/recv defaulting are the library's, so ~20

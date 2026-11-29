@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Serve one of the web demo apps UNDER THE RECORDER (RS-M6).
+# Serve one of the web demo apps UNDER THE RECORDER (request-span demo).
 #
 # The single entry point used by both `test/test_request_spans.rb` and
 # `just demo-request-panel-ruby`, so the tested path and the demonstrated path
@@ -26,7 +26,7 @@
 #    under `bin/codetracer-ruby-recorder`, which arms the hook before it loads
 #    the program.  Handlers are still recorded in full: the hook is global, not
 #    per-file, so everything executed after `start` is seen.
-# 2. **No trace filter is needed.**  Unlike the Python milestone, this
+# 2. **No trace filter is needed.**  Unlike the Python recorder's demo, this
 #    recorder's `should_ignore_path` already drops every path containing
 #    `gems/` or `lib/ruby`, which is where Sinatra, Rails, Rack and the
 #    CodeTracer middleware live.  The recorded timeline is therefore the demo

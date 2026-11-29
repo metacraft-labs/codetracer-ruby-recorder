@@ -48,8 +48,8 @@ recorder.flush_trace
 
 ### Usage
 
-The native recorder writes a single CTFS trace bundle (`*.ct`) per
-`codetracer-specs/Recorder-CLI-Conventions.md` §4 (CTFS-only).  There is
+The native recorder writes a single CTFS trace bundle (`*.ct`); like every
+CodeTracer recorder, its output is CTFS only.  There is
 no `--format` flag: to inspect a recorded trace as JSON or human-readable
 text, run `ct print` (shipped with
 [`codetracer-trace-format-nim`](https://github.com/metacraft-labs/codetracer-trace-format-nim))
@@ -85,9 +85,9 @@ however you probably want to use it in combination with CodeTracer, which would 
 ### ENV variables
 
 * `CODETRACER_RUBY_RECORDER_OUT_DIR` — fallback for `--out-dir`.  CLI flags
-  always take precedence (convention §5).
+  always take precedence.
 * `CODETRACER_RUBY_RECORDER_DISABLED` — set to `1` or `true` to skip
-  recording entirely; the target script still runs (convention §5).
+  recording entirely; the target script still runs.
 * `CODETRACER_RUBY_RECORDER_DEBUG=1` — enable additional debug-related logging.
 
 There is no `--format` flag and no `CODETRACER_FORMAT` environment
@@ -206,18 +206,14 @@ codetracer-managed-upload direct-materialized-finalize \
   --language ruby
 ```
 
-The full data-path overview, the static-config schema, and the
-Enterprise lease lifecycle are documented at
-[`codetracer-specs/Observability-Platform/docs/direct-storage-data-path.md`](../codetracer-specs/Observability-Platform/docs/direct-storage-data-path.md).
-The HTTP endpoint reference is at
-[`codetracer-ci/rewrite-docs/04-apis-events/http-api.md`](../codetracer-ci/rewrite-docs/04-apis-events/http-api.md)
-section 4.10.
+The upload tool reads the storage server's location and credentials from
+the static config file passed as `--storage-config`; the recorder itself
+never talks to storage or to codetracer-ci.
 
-End-to-end coverage:
-`StoragePolicyModelTests.e2e_ruby_recorder_materialized_direct_upload_with_static_config`
-(M38 slice 5B) and the M39 NixOS test
-`codetracer-ci-rewrite-multitenant-infra-materialized-recorders-incus`
-(live recorder running inside an Incus container per tenant).
+End-to-end coverage of this path runs outside this repository, against a
+real deployment: a direct upload of a Ruby recording with a static storage
+config, and a NixOS test that runs the live recorder inside an Incus
+container per tenant.
 
 ### Legal info
 

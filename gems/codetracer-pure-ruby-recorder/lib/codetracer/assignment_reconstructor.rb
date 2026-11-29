@@ -3,7 +3,7 @@
 # See LICENSE file in the project root for full license information.
 
 # ---------------------------------------------------------------------------
-# M16a: Ruby Assignment-event reconstructor.
+# Ruby Assignment-event reconstructor.
 #
 # Ruby's MRI TracePoint API does not expose a global `:local_variable_set`
 # event — that event variant is only fired with `target_thread` /
@@ -24,7 +24,7 @@
 #      `Assignment` events in the same order the values were observed.
 #
 # The classifier is intentionally narrow — it only recognises shapes
-# the M16a milestone tests exercise (`b = a`, `a = 10`, parameter
+# the assignment-event tests exercise (`b = a`, `a = 10`, parameter
 # binding) plus a small set of common idioms (`result = foo()`,
 # `x = arr[0]`, `x = obj.field`).  Unknown RHS shapes default to
 # `RValue::Compound([])`, which the db-backend treats as the lowest
@@ -71,8 +71,8 @@ module CodeTracer
     # Snapshot the current frame's locals + register the
     # (path, line) we were on.  Returns the diff so the caller can
     # emit BindVariable / Assignment events in the right order
-    # (Step -> BindVariable -> Assignment, matching the M14
-    # vocabulary).
+    # (Step -> BindVariable -> Assignment, matching the trace
+    # format's event vocabulary).
     #
     # `binding_obj` is the frame's binding.  `path` / `line` are the
     # *current* path/line (the on_line callback fires *before* the
@@ -147,7 +147,7 @@ module CodeTracer
     end
 
     # Emit one BindVariable + one Assignment for every formal
-    # parameter at function-entry time (the M16a verification test
+    # parameter at function-entry time (the assignment-event test
     # `test_ruby_recorder_emits_block_arg_assignment` requires this for
     # block parameters specifically).  Returns the same shape as
     # `on_line` so the caller can drive a single emit loop.
@@ -253,7 +253,7 @@ module CodeTracer
 
     # Default RValue for a name when the source-line classifier had
     # no opinion.  We surface `RValue::Compound([])` because the
-    # M14 reader-side compatibility rule treats unknown variants as
+    # trace format's reader-side compatibility rule treats unknown variants as
     # the same shape, so this is the most honest "I don't know"
     # value.
     def default_rvalue_for(_name, _current_locals)
@@ -266,8 +266,8 @@ module CodeTracer
     #
     # The classifier is regex-based and intentionally narrow — Ruby
     # has no public bytecode introspection so we can't replicate the
-    # Python M15 dis.get_instructions approach.  The patterns we
-    # recognise cover the M16a verification tests:
+    # Python recorder's dis.get_instructions approach.  The patterns we
+    # recognise cover the assignment-event tests:
     #
     #   * `name = literal` -> RValue::Literal
     #   * `name = identifier` -> RValue::Simple
@@ -345,7 +345,7 @@ module CodeTracer
 
       # FunctionReturn: `foo(...)` or `obj.method(...)`.  The
       # `last_call_key` we stamp may be stale (the CALL we attribute
-      # may not be the one we want) but the M16a tests only check
+      # may not be the one we want) but the assignment-event tests only check
       # the *variant*, not the specific key.
       if rhs.match?(/[A-Za-z_][A-Za-z0-9_]*\s*\(.*\)\s*\z/)
         return RValueShape.function_return(@last_call_key)

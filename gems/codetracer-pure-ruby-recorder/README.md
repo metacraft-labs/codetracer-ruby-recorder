@@ -30,7 +30,7 @@ record nothing fail the test rather than agreeing vacuously.
 The production recorder lives in the sibling gem
 [`codetracer-ruby-recorder`](../codetracer-ruby-recorder/), a Rust
 native extension. It emits a single CTFS v3 binary trace bundle
-(`<prog>.ct`) per `codetracer-specs/Recorder-CLI-Conventions.md` §4.
+(`<prog>.ct`): like every CodeTracer recorder, its output is CTFS only.
 
 This gem deliberately stays on the older line-delimited JSON shape and
 is the cross-validation oracle that keeps the native recorder honest.

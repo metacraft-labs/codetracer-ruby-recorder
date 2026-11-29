@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# RS-M6 demo app — Sinatra.
+# Request Panel demo app — Sinatra.
 #
 # A tiny REST-ish API whose routes cover every status bucket CodeTracer's
 # Request Panel colours (2xx, 3xx, 4xx, 5xx), a parameterised route (so

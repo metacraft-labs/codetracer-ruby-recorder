@@ -1,15 +1,16 @@
 # frozen_string_literal: true
 
-# M16a verification suite: Ruby Assignment events.
+# Ruby Assignment events: value-origin tracking in the pure-Ruby recorder.
 #
-# These tests cover the M16a milestone deliverables for the pure-Ruby
-# recorder.  See `Planned-Features/Value-Origin-Tracking.milestones.org`
-# §M16a for the verification list.
+# These tests check that the pure-Ruby recorder emits `BindVariable` and
+# `Assignment` events (with the right `RValue` shape) for plain
+# assignments, parameter binding and block-argument binding, so a
+# debugger can follow where a value came from.
 #
 # The production native recorder (codetracer-ruby-recorder) emits the
 # same events through the trace writer's `add_event(BindVariable | Assignment)`
-# API but the Nim CTFS backend currently no-ops both variants pending the
-# M16-series Nim FFI extension; the unit-level tests here exercise the
+# API but the Nim CTFS backend currently no-ops both variants until its
+# FFI grows support for them; the unit-level tests here exercise the
 # pure-Ruby reference implementation, which writes JSON and is the
 # cross-validation oracle the native recorder is compared against.
 
@@ -21,9 +22,9 @@ require 'rbconfig'
 require 'tmpdir'
 require_relative 'utf8_io'
 
-class M16aAssignmentTest < Minitest::Test
+class AssignmentEventsTest < Minitest::Test
   ROOT = File.expand_path('..', __dir__)
-  TMP_DIR = File.expand_path('tmp/m16a', __dir__)
+  TMP_DIR = File.expand_path('tmp/assignment_events', __dir__)
 
   def setup
     FileUtils.mkdir_p(TMP_DIR)
@@ -147,13 +148,13 @@ class M16aAssignmentTest < Minitest::Test
   # -----------------------------------------------------------------
   # test_origin_chain_path_a_confidence_one_ruby
   #
-  # SKIP: gated on the M16-series db-backend Path A classifier
-  # extension landing in the db-backend.  This test asserts the
+  # SKIP: gated on the db-backend's Path A classifier extension
+  # landing.  This test asserts the
   # *recorder's* half of that contract — every link in `a -> b -> c`
   # must surface as an Assignment with RValue::Simple (or Literal for
   # the chain root).  That's necessary for Path A activation in
   # `trace_processor.rs`; the db-backend's classifier-side
-  # confidence-1.0 surfacing is the M16-series follow-on.
+  # confidence-1.0 surfacing is a follow-on in the db-backend.
   # -----------------------------------------------------------------
 
   def test_origin_chain_path_a_confidence_one_ruby

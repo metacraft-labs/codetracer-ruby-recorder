@@ -9,9 +9,8 @@
 #
 #   metacraft-labs/codetracer/.github/workflows/launcher-recorder-e2e.yml
 #
-# Design: codetracer-specs/Testing/Launcher-Recorder-Compatibility-Tests.md
-#         section 6 "CI wiring: three trigger edges, one reusable workflow".
-# Milestone: LRC-4 (the ruby edge of the fan-out; the workflow itself is LRC-3).
+# CI wiring: three trigger edges (the launcher, the desktop core and each
+# recorder), one reusable workflow.  This file is the ruby recorder's edge.
 #
 # WHAT THIS EDGE PINS.  This repository is the one under test, so it is pinned
 # to `github.sha` -- and this caller does not have to say so.  The reusable
@@ -19,8 +18,8 @@
 # `${{ github.sha }}`, and inside a reusable workflow that context is the
 # caller's.  The launcher, the desktop core and codetracer-trace-format-nim are
 # cloned beside it at the revisions the per-commit WORKSPACE LOCK pins for this
-# commit, per metacraft-dev-guidelines/policies/ci-shared-dev-env.md section
-# 3.2.  Until milestone LRC-6 this caller passed `recorder-ref:
+# commit, so a re-run of the same commit builds against the same siblings.
+# Previously this caller passed `recorder-ref:
 # ${{ github.sha }}` and the other three repos were taken at their mainline
 # branch TIP, which pins nothing: the same commit of this repo built against a
 # different launcher on every re-run, and `clone-siblings` reported it with a

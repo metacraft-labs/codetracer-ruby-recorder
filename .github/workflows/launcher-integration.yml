@@ -2,8 +2,8 @@ name: launcher-integration
 
 # Single-edge cross-repo CI: when codetracer-ruby-recorder changes,
 # verify the launcher's bundled-gem build still works against this
-# recorder's source. Mirrors the pattern in
-# codetracer-specs/Testing/Cross-Repo-CI-Integration.md.
+# recorder's source. The same single-edge pattern is used by every
+# recorder repo: the edge runs in the repo that changed.
 #
 # ---------------------------------------------------------------------------
 # SCOPE: PACKAGING ONLY. **NON-AUTHORITATIVE FOR THE RECORD CONTRACT.**
@@ -19,7 +19,7 @@ name: launcher-integration
 # hour.
 #
 # The authority for the launcher <-> recorder RECORD contract is the
-# end-to-end gate added by milestone LRC-4, which routes `ct record <sample>`
+# end-to-end launcher <-> recorder gate, which routes `ct record <sample>`
 # through the real launcher into the real desktop core and this real recorder
 # and validates the produced CTFS trace with `ct-print`:
 #
@@ -28,9 +28,9 @@ name: launcher-integration
 #   metacraft-labs/codetracer/.github/workflows/launcher-recorder-e2e.yml
 #   metacraft-labs/codetracer/ci/test/launcher-recorder-e2e.sh
 #
-# Design: codetracer-specs/Testing/Launcher-Recorder-Compatibility-Tests.md
-#         ("Motivation" explains why `ct --version` is not enough; section 6
-#         records that these smoke workflows stay as a fast pre-check).
+# Why `ct --version` is not enough: a launcher that bundles a broken recorder
+# still prints its own version, so only a real `ct record` proves the record
+# contract.  This smoke workflow stays as a fast pre-check beside that gate.
 # ---------------------------------------------------------------------------
 
 on:

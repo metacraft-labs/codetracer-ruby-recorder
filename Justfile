@@ -2,10 +2,8 @@ alias t := test
 
 cargo_build_target_opt := if os_family() == "windows" { "--target x86_64-pc-windows-gnu" } else { "" }
 
-# Primary build target — required by
-# metacraft-dev-guidelines/policies/repo-requirements.md §3 (the general
-# requirements moved out of Repo-Requirements.md, whose §1.3 no longer
-# exists) and Repo-Requirements.md §2.4. Builds the native extension
+# Primary build target: every repo exposes `just build` as its one
+# entry point for building the project. Builds the native extension
 # via `build-extension`; the packaged gem is produced separately by
 # `build-gem`.
 build: build-extension
@@ -14,6 +12,7 @@ test: ensure-ct-print cargo-test
     ruby -Itest test/gem_installation.rb
     ruby -Itest -e 'Dir["test/test_*.rb"].each { |f| require File.expand_path(f) }'
     just verify-cli-convention
+    just verify-no-private-spec-references
     bash tests/test_build_extension_target_dir.sh
     bash tests/test_recipe_reads_project_files_from_its_root.sh
 
@@ -26,10 +25,18 @@ ensure-ct-print:
         cd ../codetracer-trace-format-nim && nimble buildCtPrint -y; \
     fi
 
-# Verify the recorder CLI complies with `Recorder-CLI-Conventions.md`.
+# Verify the recorder CLI complies with the recorder CLI convention
+# (CTFS-only output, `--out-dir` / `--version`, the env-var fallbacks).
 # See tests/verify-cli-convention-no-silent-skip.sh for the assertion list.
 verify-cli-convention:
     bash tests/verify-cli-convention-no-silent-skip.sh
+
+# Verify no tracked file cites the private repositories that hold CodeTracer's
+# specifications, policies and milestone plans, or an internal milestone ID:
+# this repository is public, so such rules are stated in place instead.
+# See tests/verify-no-private-spec-references.sh for the patterns.
+verify-no-private-spec-references:
+    bash tests/verify-no-private-spec-references.sh
 
 bench pattern="*" write_report="console":
     ruby test/benchmarks/run_benchmarks.rb '{{pattern}}' --write-report={{write_report}}
@@ -108,6 +115,7 @@ lint:
     just lint-ruby
     just lint-nix
     just verify-cli-convention
+    just verify-no-private-spec-references
 
 alias fmt := format
 
@@ -129,9 +137,10 @@ bump-version version:
     cur_file.write_text(new + "\n")
     print(f"version.txt: {cur} -> {new}")
 
-# --- M13: Packaging UX Standardization ---
-# Implements Repo-Requirements.md §2.5 packaging UX for the Ruby
-# language-ecosystem recorder. Single channel: rubygems.
+# --- Packaging UX ---
+# The standard `build-package` / `verify-package <channel>` packaging
+# recipes, for the Ruby language-ecosystem recorder. Single channel:
+# rubygems.
 
 # Build a release artifact for the given channel.
 # Supported channels: rubygems
@@ -180,30 +189,30 @@ build-gem:
 verify-gem:
     just verify-package rubygems
 
-# --- RS-M6: Request Panel demo and fixture --------------------------------
-# `codetracer-specs/Planned-Features/Request-Panel-Live-Sessions.milestones.org`
+# --- Request Panel demo and fixture --------------------------------------
 
 # Record the Ruby web demo app under the recorder and open the recorded
 # session in the CodeTracer GUI with its Request Panel populated.
 #
 # This is the Ruby row of the `just demo-request-panel <lang>` convention
-# established by codetracer's RS-M4 recipe.  The container-production half
-# lives here (only this repo can record Ruby); the GUI half is codetracer's, so
+# established by codetracer's own Request Panel demo recipe.  The
+# container-production half lives here (only this repo can record Ruby); the
+# GUI half is codetracer's, so
 # `direnv exec ../codetracer just demo-request-panel ruby` calls back into this
 # recipe with `CODETRACER_DEMO_DIR` set and then opens the result.
 #
 # What is real: a real Sinatra (or Rails) app served over real HTTP by a real
 # recorded process, and real `web-request` span records in the container's
 # `spans.dat` (meta.dat bit 13, set by the writer because spans were
-# registered).  Nothing is synthesised — that was RS-M4's demo, which this
-# replaces for Ruby.
+# registered).  Nothing is synthesised — that was the earlier, synthetic
+# Request Panel demo, which this replaces for Ruby.
 #
 # FRAMEWORK selects the demo app: sinatra (default) or rails.
 demo-request-panel-ruby FRAMEWORK="sinatra":
     #!/usr/bin/env bash
     set -euo pipefail
     demo_dir="${CODETRACER_DEMO_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/codetracer/demos/request-panel-ruby}"
-    echo "=== RS-M6 Request Panel demo — ruby/{{FRAMEWORK}} ==="
+    echo "=== Request Panel demo (recorded web session) — ruby/{{FRAMEWORK}} ==="
     just build-extension
     rm -rf "$demo_dir"
     mkdir -p "$demo_dir"

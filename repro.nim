@@ -1,5 +1,8 @@
 ## Native Ruby shipping and complete integration graph.
-## Approved contract: codetracer-pm/spec/Testing/Ruby-Repro-Graph-Equivalence.md.
+## Contract: this graph ships the same artifacts as `just build` and runs the
+## real Ruby suites `just test` runs (gem installation, every test/test_*.rb,
+## the CLI convention guard) plus the Cargo tests, unfiltered and without new
+## skips.
 ## Test interpreters execute unchanged real suites; compilation uses typed Cargo
 ## and owning Nim producer actions, with a typed filesystem artifact transform.
 import std/[os, strutils]

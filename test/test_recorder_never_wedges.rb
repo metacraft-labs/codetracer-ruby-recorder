@@ -381,8 +381,8 @@ class RecorderNeverWedgesTest < Minitest::Test
   # A correlation-marker key that is a String containing a literal NUL byte.
   #
   # This is the `rb_string_value_cstr` shape (`ArgumentError` on an embedded
-  # NUL) at a NEW entry point.  It is the specific hazard
-  # `CTFS-Correlation-Marker-Contract.md` §11a.5 names — the reason the shared
+  # NUL) at a NEW entry point.  It is the specific hazard behind the
+  # correlation-marker API's design — the reason the shared
   # library's marker entry points take pointer + length instead of a
   # NUL-terminated string, so the byte survives into the payload rather than
   # truncating the key or raising on the way there.

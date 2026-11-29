@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# RS-M6 demo app — Rails.
+# Request Panel demo app — Rails.
 #
 # The same API as the Sinatra demo, expressed as a single-file Rails
 # application, so `http.route` can be shown to come from the RAILS ROUTER:
