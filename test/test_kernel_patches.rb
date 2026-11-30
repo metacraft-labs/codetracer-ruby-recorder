@@ -157,4 +157,49 @@ class TestKernelPatches < Minitest::Test
 
     CodeTracer::KernelPatches.uninstall(@tracer1)
   end
+
+  # A Kernel output method converts each argument exactly once, as the
+  # unrecorded method does, so an argument whose conversion itself writes to
+  # stdout leaves the same bytes on stdout, and the recorded output Events
+  # concatenate to exactly those bytes. Expected to fail until the Kernel
+  # wrappers stop converting the arguments a second time for the Event.
+  class StdoutWritingValue
+    def to_s
+      $stdout.write('inner')
+      'outer'
+    end
+  end
+
+  def captured_stdout
+    reader, writer = IO.pipe
+    saved = $stdout
+    $stdout = writer
+    yield
+    $stdout.flush
+    $stdout = saved
+    writer.close
+    reader.read
+  ensure
+    $stdout = saved
+  end
+
+  def test_kernel_puts_converts_each_argument_once
+    unrecorded = captured_stdout { puts StdoutWritingValue.new }
+    CodeTracer::KernelPatches.install(@tracer1)
+    recorded = captured_stdout { puts StdoutWritingValue.new }
+    CodeTracer::KernelPatches.uninstall(@tracer1)
+    assert_equal "innerouter\n", unrecorded
+    assert_equal unrecorded, recorded, 'recorded run printed different bytes'
+    assert_equal recorded, @tracer1.events.map { |e| e[:content] }.join,
+                 'output Events do not concatenate to the printed bytes'
+  end
+
+  def test_explicit_stdout_puts_converts_each_argument_once
+    unrecorded = captured_stdout { $stdout.puts StdoutWritingValue.new }
+    CodeTracer::KernelPatches.install(@tracer1)
+    recorded = captured_stdout { $stdout.puts StdoutWritingValue.new }
+    CodeTracer::KernelPatches.uninstall(@tracer1)
+    assert_equal unrecorded, recorded
+    assert_equal recorded, @tracer1.events.map { |e| e[:content] }.join
+  end
 end
