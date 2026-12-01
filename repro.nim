@@ -81,6 +81,26 @@ package codetracer_ruby_recorder:
       "zstd-dev"
       "chocolatey"
 
+  # The siblings the launcher-recorder-e2e job
+  # (.github/workflows/launcher-recorder-e2e.yml, which calls codetracer's
+  # reusable workflow of the same name) clones beside this checkout to build
+  # the CodeTracer desktop core and the launcher and record a Ruby program
+  # through them. The clone step resolves each one from this repo's committed
+  # lock. No edge of this recipe reads them, so they are not `uses:` entries:
+  # that would compile each one's recipe into this one and record its whole
+  # dependency closure in repro.lock. `pinned:` only records the commit of
+  # each checkout in repro.lock, and the job clones them at those commits.
+  # The job also clones codetracer-trace-format and
+  # codetracer-trace-format-nim, which `uses:` already pins.
+  pinned:
+    "codetracer"
+    "codetracer-launcher"
+    "codetracer-native-recorder"
+    "nim-everywhere"
+    "nim-acp"
+    "nim-agent-harbor"
+    "nim-agents"
+
   library codetracerRubyRecorder
 
   devEnv:
