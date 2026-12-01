@@ -77,9 +77,11 @@ jobs:
             set -euo pipefail
             cd "${GITHUB_WORKSPACE}/../codetracer-trace-format-nim"
             nimble install -y stew results
-            # Pass libzstd flags explicitly: on macOS the dev shell puts an
-            # unwrapped clang (from libclang) first on PATH, which ignores
-            # NIX_CFLAGS_COMPILE, so `#include <zstd.h>` is not found.
+            # Pass libzstd flags explicitly. The dev shell once put an
+            # unwrapped clang (from libclang) first on PATH on macOS, which
+            # ignores NIX_CFLAGS_COMPILE, so `#include <zstd.h>` was not
+            # found; explicit flags keep the compile independent of which
+            # clang comes first.
             nim_args=()
             if command -v pkg-config >/dev/null 2>&1 && pkg-config --exists libzstd; then
               zstd_cflags="$(pkg-config --cflags libzstd)"

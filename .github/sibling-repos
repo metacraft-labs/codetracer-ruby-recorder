@@ -3,3 +3,5 @@
 # branch tip), so a CI run is reproducible.
 codetracer-trace-format
 codetracer-trace-format-nim
+nim-stew
+nim-results

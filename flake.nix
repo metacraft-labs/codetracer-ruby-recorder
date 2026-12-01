@@ -25,11 +25,11 @@
     # inside the Nix sandbox) and pass their paths through
     # CODETRACER_TRACE_FORMAT_NIM_EXTRA_PATHS.
     nim-stew = {
-      url = "github:status-im/nim-stew/master";
+      url = "github:metacraft-labs/nim-stew/codetracer";
       flake = false;
     };
     nim-results = {
-      url = "github:arnetheduck/nim-results/master";
+      url = "github:metacraft-labs/nim-results/codetracer";
       flake = false;
     };
   };
@@ -281,7 +281,18 @@
 
                   # Required for bindgen (used by rb-sys crate for generating Ruby C API bindings)
                   # Without these, build fails with "Unable to find libclang" error
-                  libclang # Provides libclang library that bindgen requires
+                  #
+                  # Only libclang's `lib` output. Listed whole, the shell takes its
+                  # `dev` output, which propagates the UNWRAPPED clang, so that
+                  # `bin/clang` came first on PATH, ahead of the wrapper below.
+                  # That driver finds no libc headers or SDK libraries, and its
+                  # directory has no `cc`.
+                  # `repro build --tool-provisioning=path` takes the recipe's
+                  # `clang` from the first one on PATH and puts that directory on
+                  # the cargo edges, where rustc links through `cc` by name; on
+                  # macOS, the unwrapped one failed every build-script link with
+                  # "linker `cc` not found".
+                  libclang.lib # Provides libclang library that bindgen requires
                   llvmPackages.clang # Clang compiler used by bindgen for parsing C headers
                   pkg-config # Used by build scripts to find library paths
 
