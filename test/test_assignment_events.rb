@@ -185,4 +185,214 @@ class AssignmentEventsTest < Minitest::Test
     assert_equal 'b', c_assign.last['source_name'],
                  "Path A: `c` Simple receiver must be `b`, got #{c_assign.last.inspect}"
   end
+
+  # -----------------------------------------------------------------
+  # Right-hand-side shapes, as listed in the header of
+  # gems/codetracer-pure-ruby-recorder/lib/codetracer/assignment_reconstructor.rb:
+  # Literal, Simple (a local), IndexAccess (a local with a static integer
+  # index), FieldAccess (a local's attribute), FunctionReturn (a call) and
+  # Compound (the locals the expression reads, each once).
+  # -----------------------------------------------------------------
+
+  # name -> VariableId, in the order the recorder minted them.
+  def variable_ids(trace)
+    trace.filter_map { |event| event['VariableName'] }.each_with_index.to_h
+  end
+
+  # The RValue of the last Assignment to `name`.
+  def last_rvalue(assignments, name)
+    found = assignments.reverse.find { |target, _| target == name }
+    refute_nil found, "expected an Assignment for `#{name}`, got #{assignments.inspect}"
+    found.last
+  end
+
+  def test_literal_right_hand_sides_classify_as_literal
+    trace = trace_program(<<~RUBY, name: 'literals')
+      int_value = 7
+      negative_value = -3
+      float_value = 2.5
+      double_quoted = "text"
+      single_quoted = 'text'
+      symbol_value = :name
+      true_value = true
+      false_value = false
+      nil_value = 1
+      nil_value = nil
+      p [int_value, negative_value, float_value, double_quoted, single_quoted, symbol_value, true_value, false_value, nil_value]
+    RUBY
+    assignments = resolve_assignments(trace)
+    %w[int_value negative_value float_value double_quoted single_quoted symbol_value
+       true_value false_value nil_value].each do |name|
+      assert_equal 'Literal', last_rvalue(assignments, name)['kind'],
+                   "`#{name}` has a literal right-hand side, got #{last_rvalue(assignments, name).inspect}"
+    end
+  end
+
+  def test_index_access_records_the_receiver_and_the_static_index
+    trace = trace_program(<<~RUBY, name: 'index_access')
+      items = [10, 20, 30]
+      first = items[0]
+      second = items[1]
+      last = items[-1]
+      puts first + second + last
+    RUBY
+    receiver = variable_ids(trace).fetch('items')
+    assignments = resolve_assignments(trace)
+    { 'first' => 0, 'second' => 1, 'last' => -1 }.each do |name, index|
+      assert_equal({ 'kind' => 'IndexAccess', 'data' => { 'receiver' => receiver, 'index' => index } },
+                   last_rvalue(assignments, name), "`#{name} = items[#{index}]`")
+    end
+  end
+
+  def test_field_access_records_the_receiver_and_the_field
+    trace = trace_program(<<~RUBY, name: 'field_access')
+      Point = Struct.new(:x, :y)
+      point = Point.new(3, 4)
+      abscissa = point.x
+      puts abscissa
+    RUBY
+    assert_equal({ 'kind' => 'FieldAccess', 'data' => { 'receiver' => variable_ids(trace).fetch('point'), 'field' => 'x' } },
+                 last_rvalue(resolve_assignments(trace), 'abscissa'))
+  end
+
+  # The call key is the position of the producing call among the recorded
+  # Call events (the top-level frame is call 0).
+  def test_function_return_names_the_call_that_produced_the_value
+    trace = trace_program(<<~RUBY, name: 'function_return')
+      def triple(value)
+        value * 3
+      end
+      tripled = triple(2)
+      puts tripled
+    RUBY
+    functions = trace.filter_map { |event| event.dig('Function', 'name') }
+    calls = trace.filter_map { |event| functions.fetch(event['Call']['function_id']) if event.key?('Call') }
+    assert_equal ['<top-level>', 'triple'], calls
+    assert_equal({ 'kind' => 'FunctionReturn', 'data' => { 'call_key' => calls.index('triple') } },
+                 last_rvalue(resolve_assignments(trace), 'tripled'))
+  end
+
+  def test_compound_lists_each_local_on_the_right_hand_side_once
+    trace = trace_program(<<~RUBY, name: 'compound')
+      def bonus
+        1
+      end
+      a = 2
+      b = 3
+      total = a + b + bonus
+      doubled = a + a
+      puts total + doubled
+    RUBY
+    ids = variable_ids(trace)
+    assignments = resolve_assignments(trace)
+    assert_equal({ 'kind' => 'Compound', 'data' => [ids.fetch('a'), ids.fetch('b')] }, last_rvalue(assignments, 'total'))
+    assert_equal({ 'kind' => 'Compound', 'data' => [ids.fetch('a')] }, last_rvalue(assignments, 'doubled'))
+    refute ids.key?('bonus'), 'a method called on the right-hand side is not a variable'
+  end
+
+  # `name = identifier` is Simple only when the identifier is a local; a
+  # method called without parentheses reads no local at all.
+  def test_simple_only_when_the_right_hand_side_is_a_local
+    trace = trace_program(<<~RUBY, name: 'simple_needs_local')
+      def answer
+        42
+      end
+      source = 1
+      copy = source
+      result = answer
+      puts copy + result
+    RUBY
+    assignments = resolve_assignments(trace)
+    copy = last_rvalue(assignments, 'copy')
+    assert_equal %w[Simple source], [copy['kind'], copy['source_name']]
+    assert_equal({ 'kind' => 'Compound', 'data' => [] }, last_rvalue(assignments, 'result'))
+    refute_includes variable_ids(trace).keys, 'answer'
+  end
+
+  def test_comments_and_semicolon_separated_statements_are_classified
+    trace = trace_program(<<~RUBY, name: 'comments_semicolons')
+      count = 5 # five
+      first = 1; second = first
+      puts count + second
+    RUBY
+    assignments = resolve_assignments(trace)
+    assert_equal 'Literal', last_rvalue(assignments, 'count')['kind'], 'a trailing comment is not part of the value'
+    assert_equal 'Literal', last_rvalue(assignments, 'first')['kind']
+    second = last_rvalue(assignments, 'second')
+    assert_equal %w[Simple first], [second['kind'], second['source_name']]
+  end
+
+  # BindVariable introduces a name once per frame; every store to it is an
+  # Assignment.
+  def test_bind_variable_once_per_frame_and_an_assignment_per_store
+    trace = trace_program(<<~RUBY, name: 'rebinding')
+      counter = 1
+      counter = 2
+      counter = 3
+      puts counter
+    RUBY
+    assert_equal 1, bind_variable_names(trace).count('counter')
+    assert_equal(3, resolve_assignments(trace).count { |name, _| name == 'counter' })
+  end
+
+  # Each call is a new frame, so each call binds its parameters again.
+  def test_each_call_frame_binds_its_parameters
+    trace = trace_program(<<~RUBY, name: 'per_call_binding')
+      def twice(value)
+        value * 2
+      end
+      puts twice(1)
+      puts twice(2)
+    RUBY
+    assert_equal 2, bind_variable_names(trace).count('value')
+    parameter_binding = { 'kind' => 'Compound', 'data' => [] }
+    assert_equal(2, resolve_assignments(trace).count { |name, rvalue| name == 'value' && rvalue == parameter_binding })
+  end
+
+  # Ruby lets `_` name several parameters of one method; the frame still
+  # introduces the name once.
+  def test_a_parameter_name_repeated_in_one_signature_is_bound_once
+    trace = trace_program(<<~RUBY, name: 'repeated_parameter')
+      def pick(_, _)
+        :picked
+      end
+      p pick(1, 2)
+    RUBY
+    assert_equal 1, bind_variable_names(trace).count('_')
+    assert_includes resolve_assignments(trace).map(&:first), '_'
+  end
+
+  # A class body and a method called from the same nesting level are
+  # different frames: the method binds its local even though the class body
+  # bound a local of the same name.
+  def test_a_method_binds_its_local_after_a_class_body_used_the_name
+    trace = trace_program(<<~RUBY, name: 'class_body_then_method')
+      class Settings
+        value = 1
+        copy = value
+      end
+      def show
+        value = 2
+        value + 1
+      end
+      puts show
+    RUBY
+    assert_equal 2, bind_variable_names(trace).count('value'), 'the class body and `show` each bind `value`'
+  end
+
+  # A store is a new value in the slot; a value whose `==` raises cannot be
+  # compared and is a new value when its identity changed.
+  def test_a_store_is_recorded_even_when_the_values_equality_raises
+    trace = trace_program(<<~RUBY, name: 'raising_equality')
+      class Touchy
+        def ==(other)
+          raise 'not comparable'
+        end
+      end
+      item = Touchy.new
+      item = Touchy.new
+      puts item.class
+    RUBY
+    assert_equal(2, resolve_assignments(trace).count { |name, _| name == 'item' })
+  end
 end
