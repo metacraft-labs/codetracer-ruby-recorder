@@ -9,8 +9,9 @@
 # * the output directory is `--out-dir`, else
 #   `$CODETRACER_RUBY_RECORDER_OUT_DIR`, else the directory the recorder was
 #   started in;
-# * `--format` / `-f` in every spelling is refused with an explanation, and a
-#   missing program is a usage error;
+# * `--format` / `-f` in every spelling is refused with an explanation among
+#   the recorder's options, while after the program name the same spellings
+#   are the program's arguments; a missing program is a usage error;
 # * `trace_metadata.json` names the program, its arguments and the working
 #   directory, and `trace_paths.json` lists the recorded paths.
 #
@@ -141,6 +142,31 @@ class PureRecorderCliTest < Minitest::Test
       assert_includes stderr, 'ct print', "#{flag.inspect}: the refusal names the conversion tool"
       assert_equal '', stdout, "#{flag.inspect}: the program must not run"
       refute File.exist?(File.join(out_dir, 'trace.json'))
+    end
+  end
+
+  # Arguments after the program name belong to the program (the README's
+  # `<path to ruby file> [-- <program args>]`, `--help`'s
+  # `<program> [<program args>]`), so the refusal above is for the recorder's
+  # own options only: a program that takes a `-f` or a `--format` of its own
+  # is run, and recorded, with it.
+  def test_format_flag_spellings_after_the_program_name_belong_to_the_program
+    program = write_program('args.rb', "puts ARGV.inspect\n")
+    spellings = %w[-f binary -f=binary --format json --format=json]
+    {
+      # The input that exposed the bug. Whether the `--` after the program
+      # name reaches the program too (`ruby args.rb -- -f x` passes it on) is
+      # not what this case pins, so both are accepted; that the program runs
+      # and is given `-f x` is.
+      [program, '--', '-f', 'x'] => [%w[-f x], %w[-- -f x]],
+      [program, *spellings] => [spellings],
+      ['--', program, *spellings] => [spellings]
+    }.each_with_index do |(args, accepted_argvs), index|
+      out_dir = File.join(@root, "program-args-#{index}")
+      stdout, stderr, status = record('--out-dir', out_dir, *args)
+      assert status.success?, "#{args.inspect} must run the program: #{stderr}"
+      assert_includes accepted_argvs.map { |argv| "#{argv.inspect}\n" }, stdout, "#{args.inspect}: the program's ARGV"
+      assert_equal [stdout], written_output(trace_in(out_dir)), "#{args.inspect}: the run is recorded"
     end
   end
 

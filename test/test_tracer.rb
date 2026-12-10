@@ -1425,6 +1425,36 @@ class TraceTest < Minitest::Test
     end
   end
 
+  # The rejection above is for the recorder's own options only: arguments
+  # after the program name belong to the program (README:
+  # `<path to ruby file> [-- <program args>]`), which may take a `-f` or a
+  # `--format` of its own.  Recording is disabled so that the production
+  # CLI's argument handling is checked even where the native extension is not
+  # built: the arguments are parsed before that check, and a disabled run
+  # still runs the program with its arguments.  The pure recorder's
+  # counterpart, which also records, is in test/test_pure_recorder_cli.rb.
+  def test_native_format_flag_spellings_after_the_program_name_belong_to_the_program
+    Dir.mktmpdir('ct-native-cli-') do |dir|
+      program = File.join(dir, 'args.rb')
+      File.write(program, "puts ARGV.inspect\n")
+      spellings = %w[-f binary -f=binary --format json --format=json]
+      {
+        # The input that exposed the bug; as in the pure recorder's test,
+        # whether the `--` after the program name reaches it too is not pinned.
+        [program, '--', '-f', 'x'] => [%w[-f x], %w[-- -f x]],
+        [program, *spellings] => [spellings],
+        ['--', program, *spellings] => [spellings]
+      }.each do |args, accepted_argvs|
+        stdout, stderr, status = Utf8IO.capture3(
+          { 'CODETRACER_RUBY_RECORDER_DISABLED' => '1' },
+          RbConfig.ruby, File.expand_path("../#{NATIVE_RECORDER_BIN}", __dir__), '--out-dir', dir, *args
+        )
+        assert status.success?, "#{args.inspect} must run the program: #{stderr}"
+        assert_includes accepted_argvs.map { |argv| "#{argv.inspect}\n" }, stdout, "#{args.inspect}: the program's ARGV"
+      end
+    end
+  end
+
   # `--help` for both recorders must NOT mention `--format` or
   # `CODETRACER_FORMAT`: there is no format selector.
   def test_no_format_flag_in_help

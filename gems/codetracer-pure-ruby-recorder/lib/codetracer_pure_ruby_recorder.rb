@@ -106,7 +106,23 @@ module CodeTracer
       # failure rather than silently writing the default format while
       # believing they asked for something else.  No recorder accepts a
       # format selector, and the pure recorder has none either way.
-      if argv.any? { |a| a == '--format' || a == '-f' || a.start_with?('--format=') || a.start_with?('-f=') }
+      #
+      # Only the recorder's own arguments are checked, before any of them is
+      # acted on: those before the program name or a `--` that ends them, the
+      # value of an option such as `--out-dir` included.  Every argument after
+      # the program name belongs to the traced program (README:
+      # `<path to ruby file> [-- <program args>]`), which may take a `-f` or a
+      # `--format` of its own.  The scan stops where `order!` below stops: at
+      # the first argument that is neither an option nor an option's value,
+      # or at `--`.  (OptionParser also accepts abbreviated long options such
+      # as `--out DIR`; the scan does not expand them, so a format flag after
+      # such a value is rejected by OptionParser as an invalid option.)
+      value_options = parser.top.list.grep(OptionParser::Switch::RequiredArgument).flat_map { |sw| sw.short + sw.long }
+      options_end = 0
+      while options_end < argv.length && argv[options_end].start_with?('-') && !%w[- --].include?(argv[options_end])
+        options_end += value_options.include?(argv[options_end]) ? 2 : 1
+      end
+      if argv.take(options_end).any? { |a| a == '--format' || a == '-f' || a.start_with?('--format=') || a.start_with?('-f=') }
         $stderr.puts 'codetracer-pure-ruby-recorder: error: the --format / -f flag is not accepted.'
         $stderr.puts '  The native recorder writes CTFS; this pure fallback writes the legacy'
         $stderr.puts '  3-file JSON shape.  Use `ct print` (shipped with codetracer-trace-format-nim)'
