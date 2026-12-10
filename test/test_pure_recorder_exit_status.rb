@@ -100,6 +100,60 @@ class PureRecorderExitStatusTest < Minitest::Test
     end
   end
 
+  # A program's own class names never fail the recording. The recorder names
+  # the n-th Struct type it registers for class `Point` "Point (#n)", and
+  # records a method's receiver as a Raw value whose type is named after the
+  # receiver's class. `Module#set_temporary_name` (Ruby 3.3+,
+  # https://docs.ruby-lang.org/en/3.4/Module.html#method-i-set_temporary_name)
+  # accepts any name that is not a constant path, so an anonymous class can
+  # be called "Point (#0)": calling its method registers that type name
+  # before the first Point struct is recorded. The program must still end as
+  # under plain `ruby`, and the struct must still get a Struct type of its
+  # own -- one type per name, so no value is read with another's type.
+  def test_class_temporarily_named_like_a_struct_type_runs_as_without_the_recorder
+    program = write_program('temporary_name.rb', <<~RUBY)
+      Point = Struct.new(:x, :y)
+      tagged = Class.new do
+        def touch
+          :touched
+        end
+      end
+      tagged.set_temporary_name('Point (#0)')
+      tagged.new.touch
+      point = Point.new(1, 2)
+      puts point.x + point.y
+    RUBY
+    plain_out, plain_err, plain_status = run_plain(program)
+    assert_equal [0, "3\n", ''], [plain_status.exitstatus, plain_out, plain_err], 'control: the program alone'
+
+    out, err, status = run_recorded(program)
+    assert_equal plain_status.exitstatus, status.exitstatus, "recorder stderr:\n#{err}"
+    assert_equal plain_out, out
+    assert_equal plain_err, err
+    events = trace_events
+    assert_equal [plain_out], io_contents(events)
+
+    types = events.filter_map { |e| e['Type'] }
+    names = events.filter_map { |e| e['VariableName'] }
+    functions = events.filter_map { |e| e.dig('Function', 'name') }
+    lang_types = types.map { |type| type['lang_type'] }
+    assert_equal lang_types.uniq, lang_types, 'each type name is registered once'
+
+    touch = events.find { |e| e.key?('Call') && functions.fetch(e['Call']['function_id']) == 'Point (#0)#touch' }
+    refute_nil touch, 'the call to `touch` is recorded'
+    receiver = touch['Call']['args'].find { |arg| names.fetch(arg['variable_id']) == 'self' }.fetch('value')
+    assert_equal ['Raw', 'Point (#0)'], [receiver['kind'], types.fetch(receiver['type_id'])['lang_type']],
+                 'the receiver takes the name first'
+
+    point = events.reverse_each.find { |e| e.key?('Value') && names.fetch(e['Value']['variable_id']) == 'point' }
+    refute_nil point, 'a value is recorded for `point`'
+    value = point.dig('Value', 'value')
+    point_type = types.fetch(value['type_id'])
+    assert_equal ['Struct', 'Struct'], [value['kind'], point_type.dig('specific_info', 'kind')], point_type.inspect
+    assert_equal(%w[x y], point_type.dig('specific_info', 'fields').map { |field| field['name'] })
+    assert_equal([1, 2], value['field_values'].map { |field| field['i'] })
+  end
+
   # An error raised inside the recorder's own TracePoint handler. The
   # program replaces `String#end_with?`, which it never calls itself; the
   # recorder's `tracks_call?` calls it on the next line event and raises

@@ -366,6 +366,15 @@ class TraceRecord
     else
       @struct_type_versions[name] += 1
     end
+    # A program can give a class any name that is not a constant path
+    # (`Module#set_temporary_name`, Ruby 3.3+:
+    # https://docs.ruby-lang.org/en/3.4/Module.html#method-i-set_temporary_name),
+    # and a receiver's Raw type is named after its class, so a version's name
+    # can already belong to another type: a receiver whose class is called
+    # "Point (#0)" takes the name of the first Point struct type. Such a
+    # version is skipped: `register_type` keeps one type per name, and a
+    # program's own names must not fail the recording.
+    @struct_type_versions[name] += 1 until @type_map["#{name} (##{@struct_type_versions[name]})"].nil?
     struct_name_index = @struct_type_versions[name]
     name_version = "#{name} (##{struct_name_index})"
     register_type(STRUCT, name_version, specific_info)
