@@ -27,8 +27,8 @@
 #    the program.  Handlers are still recorded in full: the hook is global, not
 #    per-file, so everything executed after `start` is seen.
 # 2. **No trace filter is needed.**  Unlike the Python recorder's demo, this
-#    recorder's `should_ignore_path` already drops every path containing
-#    `gems/` or `lib/ruby`, which is where Sinatra, Rails, Rack and the
+#    recorder's `should_ignore_path` already drops every path under a `gems/`
+#    or `lib/ruby` directory, which is where Sinatra, Rails, Rack and the
 #    CodeTracer middleware live.  The recorded timeline is therefore the demo
 #    app's own steps plus this harness's, and a request's span range is its
 #    handler's steps.

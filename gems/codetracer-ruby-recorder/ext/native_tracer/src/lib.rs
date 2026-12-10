@@ -385,13 +385,24 @@ struct Recorder {
     streaming_encoder: StreamingValueEncoder,
 }
 
+/// Whether the traced `path` is the recorder's own code, Ruby's internal code
+/// or library, or an installed gem, all of which stay out of the recording.
+///
+/// The patterns name whole path components ([`path_contains_components`]):
+/// a user's `flight_recorder.rb`, `my-gems/app.rb` or `lib/ruby_compass.rb` is
+/// the program, and is recorded.
 fn should_ignore_path(path: &str) -> bool {
-    const PATTERNS: [&str; 5] = [
+    const PATTERNS: [&str; 6] = [
         "codetracer_ruby_recorder.rb",
         "lib/ruby",
         "recorder.rb",
         "codetracer_pure_ruby_recorder.rb",
         "gems/",
+        // RubyGems itself, which runs on every `require`. Ruby keeps it in
+        // `lib/ruby`, but Fedora and RHEL install it outside, in
+        // `/usr/share/rubygems/` (`rubygems.rb` beside a `rubygems/`
+        // directory).
+        "rubygems/",
     ];
     if path.starts_with("<internal:") {
         return true;
@@ -407,7 +418,129 @@ fn should_ignore_path(path: &str) -> bool {
     if path.ends_with(".gemspec") {
         return true;
     }
-    PATTERNS.iter().any(|p| path.contains(p))
+    PATTERNS
+        .iter()
+        .any(|pattern| path_contains_components(path, pattern))
+}
+
+/// Whether `pattern` names `path`, or a directory `path` lies in, compared as
+/// whole path components rather than as text.
+///
+/// The components of `pattern` must appear in `path` consecutively and in
+/// full: `recorder.rb` matches `/app/recorder.rb` but not
+/// `/app/flight_recorder.rb`, `gems/` matches
+/// `/usr/lib/ruby/gems/3.4.0/gems/rack-3.1.0/lib/rack.rb` but not
+/// `/home/me/my-gems/app.rb`, and `lib/ruby` matches
+/// `/usr/lib/ruby/3.4.0/set.rb` but not `/srv/app/lib/ruby_compass.rb`. A
+/// pattern that ends in a separator names a directory, so at least one more
+/// component of `path` must follow it; a pattern with no components matches
+/// nothing. The separators are the platform's ([`std::path::is_separator`]:
+/// `/`, and `\` as well on Windows), and any of them matches any other. The
+/// pure recorder's `PureRubyRecorder.path_contains_components?` is the same
+/// rule.
+///
+/// It runs for every traced event, so it allocates nothing, and it settles
+/// the common case, a path that holds none of the pattern's components even
+/// as text, with `str::contains` alone.
+fn path_contains_components(path: &str, pattern: &str) -> bool {
+    use std::path::is_separator;
+
+    let wanted = pattern.trim_end_matches(is_separator);
+    if wanted.is_empty() {
+        return false;
+    }
+    let names_directory = wanted.len() < pattern.len();
+    if !wanted
+        .split(is_separator)
+        .all(|component| path.contains(component))
+    {
+        return false;
+    }
+    // The separators are ASCII, and UTF-8 never uses an ASCII byte inside a
+    // multi-byte character, so the run is compared byte by byte.
+    let separator = |byte: &u8| is_separator(char::from(*byte));
+    let (path, wanted) = (path.as_bytes(), wanted.as_bytes());
+    // Where the components of `path` start: at its first byte and after each
+    // separator. Each is tried as the start of the run.
+    let mut starts = std::iter::once(0).chain(
+        path.iter()
+            .enumerate()
+            .filter(|(_, byte)| separator(byte))
+            .map(|(at, _)| at + 1),
+    );
+    starts.any(|start| {
+        let end = start + wanted.len();
+        let Some(run) = path.get(start..end) else {
+            return false;
+        };
+        // The run must end where a component of `path` ends, and a directory
+        // needs one more component after it.
+        let ends_component = match path.get(end) {
+            None => !names_directory,
+            Some(next) => separator(next),
+        };
+        ends_component
+            && run
+                .iter()
+                .zip(wanted)
+                .all(|(have, want)| have == want || (separator(have) && separator(want)))
+    })
+}
+
+#[cfg(test)]
+mod should_ignore_path_tests {
+    use super::{path_contains_components, should_ignore_path};
+
+    /// What stays out of the recording: the recorders' own sources, Ruby's
+    /// internal code and library, and installed gems with their
+    /// specifications.
+    #[test]
+    fn ignores_the_recorder_ruby_and_installed_gems() {
+        for path in [
+            "<internal:kernel>",
+            "/usr/lib/ruby/3.4.0/set.rb",
+            "/usr/lib/ruby/gems/3.4.0/gems/rack-3.1.0/lib/rack.rb",
+            "/home/me/.local/share/gem/ruby/3.4.0/gems/sinatra-4.1.0/lib/sinatra/base.rb",
+            "/home/me/.local/share/gem/ruby/3.4.0/specifications/prism-1.2.0.gemspec",
+            "/app/vendor/bundle/ruby/3.4.0/gems/rails-8.0.0/lib/rails.rb",
+            // RubyGems where Fedora and RHEL install it.
+            "/usr/share/rubygems/rubygems.rb",
+            "/usr/share/rubygems/rubygems/core_ext/kernel_require.rb",
+            "/src/codetracer-ruby-recorder/gems/codetracer-ruby-recorder/lib/codetracer/native.rb",
+            "/opt/codetracer/lib/codetracer_ruby_recorder.rb",
+            "/opt/codetracer/lib/codetracer_pure_ruby_recorder.rb",
+            "/opt/codetracer/lib/recorder.rb",
+        ] {
+            assert!(should_ignore_path(path), "{path} must not be recorded");
+        }
+    }
+
+    /// The patterns name whole path components, so user code whose path only
+    /// contains one of them as text is the program, and is recorded.
+    #[test]
+    fn records_user_code_whose_path_only_contains_a_pattern_as_text() {
+        for path in [
+            "/home/me/flight_recorder.rb",
+            "/home/me/my-gems/fuel_gauge.rb",
+            "/srv/app/lib/ruby_compass.rb",
+            "/srv/stdlib/ruby/app.rb",
+            // `gems/` names a directory, not a script called `gems`.
+            "/home/me/bin/gems",
+            "test/programs/addition.rb",
+        ] {
+            assert!(!should_ignore_path(path), "{path} must be recorded");
+        }
+    }
+
+    #[test]
+    fn a_pattern_without_components_matches_nothing() {
+        for pattern in ["", "/"] {
+            assert!(!path_contains_components(
+                "/usr/lib/ruby/3.4.0/set.rb",
+                pattern
+            ));
+        }
+    }
 }
 
 unsafe fn should_ignore_receiver(arg: *mut rb_trace_arg_t) -> bool {

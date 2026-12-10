@@ -151,13 +151,19 @@ module CodeTracer
       tracer = PureRubyRecorder.new(out_dir, debug: ENV['CODETRACER_RUBY_RECORDER_DEBUG'] == '1')
 
       tracer.record.register_call('', 1, '<top-level>', [])
+      # Ruby's library, installed gems, RubyGems (which Fedora and RHEL
+      # install outside `lib/ruby`, in `/usr/share/rubygems/`) and the
+      # recorders' own files, as whole path components
+      # (`path_contains_components?`): a user's `flight_recorder.rb` or
+      # `my-gems/` is recorded. Ruby's internal `<internal:...>` pseudo-paths
+      # need no entry, because `tracks_call?` follows `.rb` files only.
       tracer.ignore('lib/ruby')
       tracer.ignore('codetracer_pure_ruby_recorder.rb')
       tracer.ignore(File.expand_path(__FILE__))
       tracer.ignore('recorder.rb')
       tracer.ignore('assignment_reconstructor.rb')
-      tracer.ignore('<internal:')
       tracer.ignore('gems/')
+      tracer.ignore('rubygems/')
 
       # Exit status (the shared recorder CLI convention), the same as the native
       # recorder's: an exception the traced program leaves uncaught, its
@@ -213,6 +219,9 @@ module CodeTracer
       @tracing = false
       @record = TraceRecord.new
       @ignore_list = OWN_SOURCES.dup
+      # Whether `tracks_call?` follows each path seen so far: the ignore list
+      # is matched once per file, not on every event. `ignore` empties it.
+      @tracked_paths = {}
       @out_dir = out_dir
       @debug = debug
       @call_depth = 0
@@ -227,12 +236,57 @@ module CodeTracer
       setup_tracepoints
     end
 
-    def tracks_call?(tp)
-      tp.path.end_with?('.rb') && !@ignore_list.any? { |path| tp.path.include?(path) }
+    # Whether +pattern+ names +path+, or a directory +path+ lies in, compared
+    # as whole path components rather than as text.
+    #
+    # The components of +pattern+ must appear in +path+ consecutively and in
+    # full: `recorder.rb` matches `/app/recorder.rb` but not
+    # `/app/flight_recorder.rb`, `gems/` matches
+    # `/usr/lib/ruby/gems/3.4.0/gems/rack-3.1.0/lib/rack.rb` but not
+    # `/home/me/my-gems/app.rb`, and `lib/ruby` matches
+    # `/usr/lib/ruby/3.4.0/set.rb` but not `/srv/app/lib/ruby_compass.rb`.
+    # A pattern that ends in a separator names a directory, so at least one
+    # more component of +path+ must follow it; a pattern with no components
+    # matches nothing. The native recorder's `path_contains_components` is
+    # the same rule.
+    def self.path_contains_components?(path, pattern)
+      wanted = path_components(pattern)
+      names_directory = wanted.last == ''
+      wanted.pop while wanted.last == ''
+      return false if wanted.empty?
+
+      components = path_components(path)
+      components.pop if names_directory
+      components.each_cons(wanted.length).include?(wanted)
     end
 
+    # The components of +path+: the bytes between the platform's separators,
+    # `/` and, on Windows, `\` (`File::ALT_SEPARATOR`), empty ones included.
+    # Bytes, because a path need not be valid in its encoding (a Latin-1
+    # directory name, or any non-ASCII name under `LC_ALL=C`), and `split`
+    # raises on such a string.
+    def self.path_components(path)
+      path = path.b
+      path = path.tr(File::ALT_SEPARATOR, File::SEPARATOR) if File::ALT_SEPARATOR
+      path.split(File::SEPARATOR, -1)
+    end
+    private_class_method :path_components
+
+    def tracks_call?(tp)
+      path = tp.path
+      @tracked_paths.fetch(path) do
+        @tracked_paths[path] =
+          path.end_with?('.rb') &&
+          @ignore_list.none? { |pattern| PureRubyRecorder.path_contains_components?(path, pattern) }
+      end
+    end
+
+    # Leave the files +path+ names out of the recording. +path+ is matched as
+    # whole path components (`path_contains_components?`): `recorder.rb`,
+    # `gems/` and `lib/ruby` are entries of the command line's list.
     def ignore(path)
       @ignore_list << path
+      @tracked_paths.clear
     end
 
     def setup_tracepoints

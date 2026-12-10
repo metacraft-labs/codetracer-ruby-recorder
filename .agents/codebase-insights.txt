@@ -51,7 +51,8 @@ Request spans — two more things that cost real time:
   which arms the hook before it loads the program.
 
 * No trace filter is needed for web recordings. `should_ignore_path` already
-  drops `gems/` and `lib/ruby`, which is where Sinatra, Rails, Rack and the
+  drops paths under `gems/` and `lib/ruby` (as whole path components: a user's
+  `my-gems/` is recorded), which is where Sinatra, Rails, Rack and the
   CodeTracer middleware live, so an eight-request Sinatra session is ~750 steps
   in three files. (The Python recorder needed a whole `trace_filter.toml` for
   the same request-span work.)

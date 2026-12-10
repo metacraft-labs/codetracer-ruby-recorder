@@ -932,6 +932,147 @@ class TraceTest < Minitest::Test
     end
   end
 
+  # Both recorders leave out their own sources, Ruby's library (`lib/ruby`),
+  # installed gems (`gems/`) and RubyGems (`rubygems/`); everything else is
+  # the program, and is recorded. The ignore list names whole path components.
+  # Matched as substrings, it also swallowed user code whose path merely
+  # contains an entry's text: a program named `flight_recorder.rb`
+  # (`recorder.rb`), a helper in `my-gems/` (`gems/`) or in
+  # `lib/ruby_compass.rb` (`lib/ruby`) recorded no calls and no variables at
+  # all.
+  #
+  # The layout holds one such user file per entry and, as the control, a
+  # stand-in for Ruby's library under `lib/ruby/`, one for an installed gem
+  # under a bundler `gems/` directory and one for RubyGems where Fedora and
+  # RHEL install it, `share/rubygems/`, which must stay out of the recording.
+  IGNORE_LIST_PROGRAM = 'flight_recorder.rb'
+  IGNORE_LIST_LAYOUT = {
+    IGNORE_LIST_PROGRAM => <<~RUBY,
+      require_relative 'my-gems/fuel_gauge'
+      require_relative 'lib/ruby_compass'
+      require_relative 'lib/ruby/3.3.0/library_stand_in'
+      require_relative 'vendor/bundle/ruby/3.3.0/gems/stand-in-1.0/lib/gem_stand_in'
+      require_relative 'share/rubygems/rubygems/rubygems_stand_in'
+
+      def log_flight(altitude)
+        climbed = altitude + 100
+        climbed
+      end
+
+      puts log_flight(1200)
+      puts fuel_left(80)
+      puts heading(630)
+      puts library_stand_in(1)
+      puts gem_stand_in(2)
+      puts rubygems_stand_in(3)
+    RUBY
+    'my-gems/fuel_gauge.rb' => <<~RUBY,
+      def fuel_left(litres)
+        remaining = litres - 5
+        remaining
+      end
+    RUBY
+    'lib/ruby_compass.rb' => <<~RUBY,
+      def heading(degrees)
+        bearing = degrees % 360
+        bearing
+      end
+    RUBY
+    'lib/ruby/3.3.0/library_stand_in.rb' => <<~RUBY,
+      def library_stand_in(value)
+        value + 1
+      end
+    RUBY
+    'vendor/bundle/ruby/3.3.0/gems/stand-in-1.0/lib/gem_stand_in.rb' => <<~RUBY,
+      def gem_stand_in(value)
+        value + 2
+      end
+    RUBY
+    'share/rubygems/rubygems/rubygems_stand_in.rb' => <<~RUBY
+      def rubygems_stand_in(value)
+        value + 3
+      end
+    RUBY
+  }.freeze
+  IGNORE_LIST_OUTPUT = "1300\n75\n270\n2\n4\n6\n"
+  IGNORE_LIST_USER_FILES = [IGNORE_LIST_PROGRAM, 'my-gems/fuel_gauge.rb', 'lib/ruby_compass.rb'].freeze
+  IGNORE_LIST_LIBRARY_FILES = ['lib/ruby/3.3.0/library_stand_in.rb',
+                               'vendor/bundle/ruby/3.3.0/gems/stand-in-1.0/lib/gem_stand_in.rb',
+                               'share/rubygems/rubygems/rubygems_stand_in.rb'].freeze
+
+  # Write IGNORE_LIST_LAYOUT into a fresh directory and yield the directory
+  # (its real path, the one `require_relative` resolves against).
+  def with_ignore_list_layout
+    Dir.mktmpdir('ct-ignore-list') do |tmp|
+      dir = File.realpath(tmp)
+      IGNORE_LIST_LAYOUT.each do |relative, source|
+        path = File.join(dir, relative)
+        FileUtils.mkdir_p(File.dirname(path))
+        File.write(path, source)
+      end
+      yield dir
+    end
+  end
+
+  # Record the layout's program in +dir+ with the recorder +bin+, and return
+  # the trace (read as `read_trace` reads it) and the program's stdout.
+  def record_ignore_list_layout(bin, dir)
+    out_dir = File.join(dir, "trace-#{File.basename(bin)}")
+    FileUtils.mkdir_p(out_dir)
+    Dir.chdir(File.expand_path('..', __dir__)) do
+      stdout, stderr, status = Utf8IO.capture3(RbConfig.ruby, bin, '--out-dir', out_dir,
+                                               File.join(dir, IGNORE_LIST_PROGRAM))
+      assert status.success?, "#{bin} failed: #{stderr}"
+      [read_trace(out_dir), stdout]
+    end
+  end
+
+  # The recording of the layout holds every user file, with its calls and
+  # variables, and nothing of the library stand-ins. Each assertion lists
+  # everything that is wrong, not only the first item.
+  def assert_records_user_code_only(trace, dir, label)
+    refute_nil trace, "#{label}: no trace was written"
+    stepped = extract_steps(trace).map(&:first).uniq
+    functions = extract_function_names(trace)
+    variables = extract_variable_names(trace)
+
+    missing = {
+      'steps in' => IGNORE_LIST_USER_FILES.reject { |file| stepped.include?(File.join(dir, file)) },
+      'calls of' => %w[log_flight fuel_left heading] - functions,
+      'variables' => %w[altitude climbed litres remaining degrees bearing] - variables
+    }.reject { |_, names| names.empty? }
+    assert_empty missing, "#{label}: user code was not recorded"
+
+    leaked = {
+      'steps in' => IGNORE_LIST_LIBRARY_FILES.select { |file| stepped.include?(File.join(dir, file)) },
+      'calls of' => %w[library_stand_in gem_stand_in rubygems_stand_in] & functions
+    }.reject { |_, names| names.empty? }
+    assert_empty leaked, "#{label}: library code was recorded"
+  end
+
+  def test_pure_records_user_code_named_like_an_ignored_path
+    with_ignore_list_layout do |dir|
+      trace, stdout = record_ignore_list_layout(PURE_RECORDER_BIN, dir)
+      assert_equal IGNORE_LIST_OUTPUT, stdout
+      assert_records_user_code_only(trace, dir, 'pure recorder')
+    end
+  end
+
+  def test_native_records_user_code_named_like_an_ignored_path
+    skip 'native recorder extension not built' unless native_extension_built?
+
+    with_ignore_list_layout do |dir|
+      native_trace, stdout = record_ignore_list_layout(NATIVE_RECORDER_BIN, dir)
+      assert_equal IGNORE_LIST_OUTPUT, stdout
+      assert_records_user_code_only(native_trace, dir, 'native recorder')
+
+      # The testing protocol: the pure recorder's trace of the same program
+      # is the oracle for the production recording.
+      pure_trace, = record_ignore_list_layout(PURE_RECORDER_BIN, dir)
+      assert_trace_semantic_match(pure_trace, native_trace, '[pure vs native, ignore list] ')
+    end
+  end
+
   def test_pure_debug_smoke
     Dir.chdir(File.expand_path('..', __dir__)) do
       env = { 'CODETRACER_RUBY_RECORDER_DEBUG' => '1' }
