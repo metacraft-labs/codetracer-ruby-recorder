@@ -393,6 +393,26 @@ class AssignmentEventsTest < Minitest::Test
                  'each frame records the parameter binding and the store as Assignments')
   end
 
+  # A class body fires no :return, so its frame state is never dropped, and
+  # here the first block frame has the same frame key as `Defaults`. That
+  # state's binding of `timeout` belongs to the class body: the block frame
+  # still binds its parameter.
+  def test_a_block_binds_its_parameter_after_a_class_body_bound_the_name
+    trace = trace_program(<<~RUBY, name: 'class_body_then_block_parameter')
+      module Config
+        class Defaults
+          timeout = 5
+          retries = timeout * 2
+        end
+      end
+      [1, 2].each do |timeout|
+        puts timeout
+      end
+    RUBY
+    assert_equal 3, bind_variable_names(trace).count('timeout'),
+                 'the class body binds `timeout`, and so does each of the two block frames'
+  end
+
   # A class body and a method called from the same nesting level are
   # different frames: the method binds its local even though the class body
   # bound a local of the same name.
