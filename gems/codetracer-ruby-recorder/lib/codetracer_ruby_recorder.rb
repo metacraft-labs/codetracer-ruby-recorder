@@ -230,27 +230,47 @@ module CodeTracer
 
     private
 
+    # Load the native extension and construct the recorder writing to
+    # `out_dir`.
+    #
+    # Only a `LoadError` — the extension is missing, corrupt, or built for
+    # another Ruby — is handled here: the recorder is left unavailable and the
+    # real error is reported together with the file that failed to load, so
+    # the caller (and a user reading stderr) sees the cause rather than just
+    # an empty recording.  Every other exception propagates.  A failure in the
+    # extension's constructor, an `Interrupt` or an `exit` is not "the
+    # extension is unavailable", and turning it into a warning hid real errors.
     def load_native_recorder(out_dir)
       begin
         # The dlopen dance (Cargo's `lib`-prefixed cdylib name vs. the name
         # `require` expects) lives in CodeTracer::Native, which also needs it
         # for its read-side helpers.
         CodeTracer::Native.load_extension!
-        # Format is hard-pinned to CTFS — the second positional argument
-        # to the native `initialize` is kept for backward FFI compatibility
-        # but every Ruby caller passes :ctfs.  See
-        # ext/native_tracer/src/lib.rs::begin_trace which now writes only
-        # the CTFS multi-stream container.
-        @recorder = CodeTracerNativeRecorder.new(out_dir, :ctfs)
-        # Request spans: publish the live recorder so middleware in OTHER gems (the
-        # Rack middleware above all) can append request spans to this
-        # container.  Done here rather than in `start` because the span entry
-        # points are useful — and harmless — before the event hook is armed.
-        CodeTracer::Native.install(@recorder)
-      rescue Exception => e
-        warn "native tracer unavailable: #{e}"
+      rescue LoadError => e
+        report_load_error(e)
         @recorder = nil
+        return
       end
+
+      # Format is hard-pinned to CTFS — the second positional argument
+      # to the native `initialize` is kept for backward FFI compatibility
+      # but every Ruby caller passes :ctfs.  See
+      # ext/native_tracer/src/lib.rs::begin_trace which now writes only
+      # the CTFS multi-stream container.
+      @recorder = CodeTracerNativeRecorder.new(out_dir, :ctfs)
+      # Request spans: publish the live recorder so middleware in OTHER gems (the
+      # Rack middleware above all) can append request spans to this
+      # container.  Done here rather than in `start` because the span entry
+      # points are useful — and harmless — before the event hook is armed.
+      CodeTracer::Native.install(@recorder)
+    end
+
+    # Tell the user why the native extension could not be loaded: the error's
+    # class and message, the extension file, and how to rebuild it.
+    def report_load_error(error)
+      warn 'codetracer-ruby-recorder: native tracer unavailable: cannot load the native extension ' \
+           "#{CodeTracer::Native.extension_path}: #{error.class}: #{error.message}"
+      warn "  Rebuild it for Ruby #{RUBY_VERSION} with `just build-extension`."
     end
   end
 end
