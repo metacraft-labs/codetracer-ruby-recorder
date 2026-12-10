@@ -37,6 +37,11 @@ class PureRecorderNamelessParamsTest < Minitest::Test
   ROOT = File.expand_path('..', __dir__)
   RECORDER = File.join(ROOT, 'gems', 'codetracer-pure-ruby-recorder', 'bin', 'codetracer-pure-ruby-recorder')
 
+  # The recorder's own switches, cleared so the caller's environment cannot
+  # change the outcome: `..._DISABLED` would skip recording, and the crash
+  # with it, and `..._DEBUG` writes the recorder's log to stdout.
+  RECORDER_ENV = { 'CODETRACER_RUBY_RECORDER_DISABLED' => nil, 'CODETRACER_RUBY_RECORDER_DEBUG' => nil }.freeze
+
   # A nameless parameter between two named ones.
   PLACE = <<~'RUBY'
     def place(label, (x, y), scale)
@@ -90,7 +95,7 @@ class PureRecorderNamelessParamsTest < Minitest::Test
   end
 
   def run_recorded(program, out_dir)
-    Utf8IO.capture3(RbConfig.ruby, RECORDER, '--out-dir', out_dir, program)
+    Utf8IO.capture3(RECORDER_ENV, RbConfig.ruby, RECORDER, '--out-dir', out_dir, program)
   end
 
   # A recorded value without its `type_id`, which only says in which order
