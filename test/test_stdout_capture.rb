@@ -10,6 +10,7 @@ require 'fileutils'
 require 'rbconfig'
 require 'timeout'
 require_relative 'utf8_io'
+require_relative 'ct_print_support'
 
 class StdoutCaptureTest < Minitest::Test
   def test_real_stdio_preserves_conversion_returns_errors_and_thread_guards
@@ -282,9 +283,8 @@ class StdoutCaptureTest < Minitest::Test
       events = JSON.parse(Utf8IO.read(File.join(output_dir, 'trace.json')))
       events.filter_map { |event| event['Event'] }.select { |event| event['kind'] == 0 }.map { |event| event.fetch('content') }
     else
-      ct_print = ENV['CT_PRINT'] || File.expand_path('../../codetracer-trace-format-nim/ct-print', __dir__)
       container = Dir[File.join(output_dir, '**', '*.ct')].fetch(0)
-      decoded, diagnostics, decoded_status = Utf8IO.capture3(ct_print, '--full', container)
+      decoded, diagnostics, decoded_status = Utf8IO.capture3(CtPrintSupport::CT_PRINT, '--full', container)
       assert decoded_status.success?, diagnostics
       JSON.parse(decoded).fetch('events')
           .select { |event| event['kind'] == 'io' && event['io_kind'] == 'Write' }
