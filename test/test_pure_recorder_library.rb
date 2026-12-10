@@ -214,14 +214,18 @@ class PureRecorderLibraryTest < Minitest::Test
     assert_equal ["recorded\n"], located_writes(trace_in(work_dir)).map(&:last)
   end
 
-  # `flush_trace` writes the same metadata as the CLI: `workdir` is the
-  # directory the program was launched in (the recorder is created there),
-  # not the one it changed to before the trace was flushed.
+  # `flush_trace` writes the same `workdir` as the CLI: the directory the
+  # program was launched in (the recorder is created there), not the one it
+  # changed to before the trace was flushed. The launch directory holds
+  # neither the script nor the directory it moves to, so neither the
+  # script's directory nor the parent of its new working directory can pass
+  # for it.
   def test_flush_trace_records_the_launch_directory_as_workdir_after_a_directory_change
+    launch = File.join(@root, 'launch')
     elsewhere = File.join(@root, 'elsewhere')
-    FileUtils.mkdir_p(elsewhere)
+    FileUtils.mkdir_p([launch, elsewhere])
 
-    stdout, stderr, status = run_script(<<~RUBY)
+    stdout, stderr, status = run_script(<<~RUBY, chdir: launch)
       recorder = CodeTracer::PureRubyRecorder.new(#{@trace_dir.inspect})
       recorder.start
       Dir.chdir(#{elsewhere.inspect})
@@ -233,7 +237,7 @@ class PureRecorderLibraryTest < Minitest::Test
     assert_equal File.realpath(elsewhere), File.realpath(stdout.chomp), 'control: the program did change directory'
 
     metadata = JSON.parse(Utf8IO.read(File.join(@trace_dir, 'trace_metadata.json')))
-    assert_equal File.realpath(@root), File.realpath(metadata.fetch('workdir')),
+    assert_equal File.realpath(launch), File.realpath(metadata.fetch('workdir')),
                  "workdir names the launch directory, not the program's new working directory"
   end
 end
