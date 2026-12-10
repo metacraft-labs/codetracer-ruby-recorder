@@ -300,14 +300,16 @@ module CodeTracer
     end
 
     def prepare_args(tp)
-      # A parameter without a name of its own -- the destructuring one in
-      # `def swap((a, b))` -- comes from `parameters` as `[:req]`, with no
-      # name (https://docs.ruby-lang.org/en/3.3/Method.html#method-i-parameters).
-      # There is no variable to record for it, and the locals it
-      # destructures into are recorded with the method's first line like any
-      # other local. Skip it, as the production recorder does, rather than
-      # fail the traced call on the missing name.
-      args_after_self = tp.parameters.filter_map do |(kind, name)|
+      # `parameters` names an entry only when the parameter has a name
+      # (CRuby's `rb_iseq_parameters`,
+      # https://github.com/ruby/ruby/blob/v3_3_6/iseq.c#L3314-L3415): the
+      # destructuring parameter of `def swap((a, b))` comes as `[:req]`, and
+      # the `**nil` of `def m(a, **nil)` as `[:nokey]`. There is no variable
+      # to record for such an entry, and the locals a destructuring
+      # parameter binds are recorded at the first line of the method body
+      # like any other local. Skip it, as the production recorder does,
+      # rather than fail the traced call on the missing name.
+      args_after_self = tp.parameters.filter_map do |(_kind, name)|
         next if name.nil?
 
         value = if tp.binding.nil?
