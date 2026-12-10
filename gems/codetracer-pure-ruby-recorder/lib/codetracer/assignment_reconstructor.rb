@@ -343,10 +343,11 @@ module CodeTracer
         end
       end
 
-      # FunctionReturn: `foo(...)` or `obj.method(...)`.  The
-      # `last_call_key` we stamp may be stale (the CALL we attribute
-      # may not be the one we want) but the assignment-event tests only check
-      # the *variant*, not the specific key.
+      # FunctionReturn: `foo(...)` or `obj.method(...)`.  The key is
+      # the last call recorded so far, which may be stale: when the
+      # producing call made recorded calls of its own it names the
+      # last of those, and when the producing call is not recorded (a
+      # block, a C method) it names an earlier call.
       if rhs.match?(/[A-Za-z_][A-Za-z0-9_]*\s*\(.*\)\s*\z/)
         return RValueShape.function_return(@last_call_key)
       end

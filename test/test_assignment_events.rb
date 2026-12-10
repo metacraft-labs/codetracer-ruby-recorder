@@ -255,6 +255,13 @@ class AssignmentEventsTest < Minitest::Test
                  last_rvalue(resolve_assignments(trace), 'abscissa'))
   end
 
+  # The name of the function each Call event calls, in recording order: the
+  # index into this list is the call's key.
+  def recorded_calls(trace)
+    functions = trace.filter_map { |event| event.dig('Function', 'name') }
+    trace.filter_map { |event| functions.fetch(event['Call']['function_id']) if event.key?('Call') }
+  end
+
   # The call key is the position of the producing call among the recorded
   # Call events (the top-level frame is call 0).
   def test_function_return_names_the_call_that_produced_the_value
@@ -265,11 +272,36 @@ class AssignmentEventsTest < Minitest::Test
       tripled = triple(2)
       puts tripled
     RUBY
-    functions = trace.filter_map { |event| event.dig('Function', 'name') }
-    calls = trace.filter_map { |event| functions.fetch(event['Call']['function_id']) if event.key?('Call') }
+    calls = recorded_calls(trace)
     assert_equal ['<top-level>', 'triple'], calls
     assert_equal({ 'kind' => 'FunctionReturn', 'data' => { 'call_key' => calls.index('triple') } },
                  last_rvalue(resolve_assignments(trace), 'tripled'))
+  end
+
+  # Calls made one after another from the same frame all run at the same
+  # depth, but each is a different call: every value names the call that
+  # returned it.  `f` is called twice so a key that named the function
+  # rather than the call would not pass either.
+  def test_function_return_names_each_call_not_the_call_depth
+    trace = trace_program(<<~RUBY, name: 'function_return_per_call')
+      def f(value)
+        value + 1
+      end
+      def g(value)
+        value * 2
+      end
+      a = f(1)
+      b = g(2)
+      c = f(3)
+      puts a + b + c
+    RUBY
+    assert_equal ['<top-level>', 'f', 'g', 'f'], recorded_calls(trace)
+    assignments = resolve_assignments(trace)
+    expected = { 'a' => 1, 'b' => 2, 'c' => 3 }.transform_values do |call_key|
+      { 'kind' => 'FunctionReturn', 'data' => { 'call_key' => call_key } }
+    end
+    recorded = expected.keys.to_h { |name| [name, last_rvalue(assignments, name)] }
+    assert_equal expected, recorded
   end
 
   def test_compound_lists_each_local_on_the_right_hand_side_once
