@@ -74,3 +74,23 @@ Correlation markers — the shape to copy, and the one trap:
 * `ct print --json-events` does NOT carry the IO metadata slot, so it cannot see
   markers. `ct print --markers --json-out` is the view that decodes them;
   `test/ct_print_support.rb#ct_print_markers` wraps it.
+* Standard-output capture (`kernel_patches.rb`, one identical copy in each gem;
+  keep them identical) decides "is this stdout?" by FILE DESCRIPTOR 1 at write
+  time (`KernelPatches.stdout_receiver?`), never by the `$stdout` global. After
+  `$stdout = File.open(...)`/`StringIO.new` Kernel and `$stdout` writes record
+  nothing, `STDOUT.write` still records, and `STDOUT.reopen(file)` stays stdout
+  (reopen keeps the descriptor). `test/test_stdout_receiver_identity.rb` checks
+  this for both recorders, including a second session in one process.
+* The pure recorder's library API (`PureRubyRecorder.new(dir).start`) applies
+  none of the CLI's ignore patterns (`lib/ruby`, `gems/`, ...): a `require`
+  made inside such a session traces all of RubyGems and is very slow.
+* Every recorded stdout write (`write`, `syswrite`, `write_nonblock`, Kernel
+  `puts`/`print`/`p`) runs with its Event under `KernelPatches::STDOUT_LOCK`
+  (one reentrant `Monitor` for descriptor 1) via `synchronize_stdout`, which
+  yields the recorder snapshot to pass to `record_stdout`. A new stdout path
+  must do the same, or threads' Events drift from byte order. Two traps it
+  already handles: Ruby locks are unfair (a looping writer starves
+  `uninstall`; writers yield while `@@pending_registration_changes` is set),
+  and no lock can be taken in a `trap` block (`with_stdout_lock` then runs
+  unlocked). `test/test_stdout_thread_order.rb` needs `Thread.pass` per write
+  under the native recorder, else a thread finishes in one GVL time slice.

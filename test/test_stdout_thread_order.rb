@@ -18,6 +18,7 @@ require 'json'
 require 'tmpdir'
 require 'rbconfig'
 require_relative 'utf8_io'
+require_relative 'ct_print_support'
 
 class StdoutThreadOrderTest < Minitest::Test
   WRITES_PER_THREAD = 10_000
@@ -123,9 +124,8 @@ class StdoutThreadOrderTest < Minitest::Test
             .select { |event| event['kind'] == 0 }
             .map { |event| event.fetch('content') }
       else
-        ct_print = ENV['CT_PRINT'] || File.expand_path('../../codetracer-trace-format-nim/ct-print', __dir__)
         container = Dir[File.join(output_dir, '**', '*.ct')].fetch(0)
-        decoded, diagnostics, status = Utf8IO.capture3(ct_print, '--full', container)
+        decoded, diagnostics, status = Utf8IO.capture3(CtPrintSupport::CT_PRINT, '--full', container)
         assert status.success?, diagnostics
         JSON.parse(decoded).fetch('events')
             .select { |event| event['kind'] == 'io' && event['io_kind'] == 'Write' }

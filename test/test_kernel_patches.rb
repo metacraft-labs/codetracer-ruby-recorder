@@ -164,15 +164,14 @@ class TestKernelPatches < Minitest::Test
   # it recorded are a prefix of the bytes the writing thread wrote. Repeated
   # for a second session in the same process.
   def test_uninstall_while_another_thread_writes_records_nothing_after_it_returns
-    original_stdout = $stdout
     Dir.mktmpdir('ct-kernel-patches-stop-') do |dir|
       2.times do |session|
         path = File.join(dir, "session-#{session}.txt")
         tracer = MockTracer.new("session-#{session}")
         written = 0
         done = false
-        File.open(path, 'w') do |file|
-          $stdout = file
+        at_stop = nil
+        with_descriptor_one_redirected_to(path) do
           CodeTracer::KernelPatches.install(tracer)
           writer = Thread.new do
             until done
@@ -187,20 +186,16 @@ class TestKernelPatches < Minitest::Test
           Thread.pass until written >= target
           done = true
           writer.join
-          $stdout = original_stdout
-
-          refute_empty at_stop, "session #{session}: Events were recorded before stop"
-          assert_equal at_stop, tracer.events.map { |event| event[:content] },
-                       "session #{session}: no Event after uninstall returned"
-          file.flush
-          output = File.read(path)
-          assert output.start_with?(at_stop.join), "session #{session}: Events are a prefix of the output"
-          assert_operator at_stop.join.length, :<, output.length, "session #{session}: writes continued after stop"
         end
+
+        refute_empty at_stop, "session #{session}: Events were recorded before stop"
+        assert_equal at_stop, tracer.events.map { |event| event[:content] },
+                     "session #{session}: no Event after uninstall returned"
+        output = File.read(path)
+        assert output.start_with?(at_stop.join), "session #{session}: Events are a prefix of the output"
+        assert_operator at_stop.join.length, :<, output.length, "session #{session}: writes continued after stop"
       end
     end
-  ensure
-    $stdout = original_stdout
   end
 
   # Ruby refuses to lock a Monitor in a signal handler. A trap block that
@@ -209,13 +204,12 @@ class TestKernelPatches < Minitest::Test
   def test_stdout_write_and_uninstall_in_a_trap_handler
     skip 'SIGUSR1 is not available on this platform' unless Signal.list.key?('USR1')
 
-    original_stdout = $stdout
     previous_handler = nil
+    errors = []
     Dir.mktmpdir('ct-kernel-patches-trap-') do |dir|
-      File.open(File.join(dir, 'out.txt'), 'w') do |file|
-        $stdout = file
+      path = File.join(dir, 'out.txt')
+      with_descriptor_one_redirected_to(path) do
         CodeTracer::KernelPatches.install(@tracer1)
-        errors = []
         previous_handler = Signal.trap('USR1') do
           puts 'from-kernel'
           $stdout.write "from-io\n"
@@ -225,16 +219,32 @@ class TestKernelPatches < Minitest::Test
         end
         Process.kill('USR1', Process.pid)
         Thread.pass until errors.any? || CodeTracer::KernelPatches.class_variable_get(:@@tracers).empty?
-        $stdout = original_stdout
-
-        assert_empty errors
-        assert_equal ["from-kernel\n", "from-io\n"], @tracer1.events.map { |event| event[:content] }
-        file.flush
-        assert_equal "from-kernel\nfrom-io\n", File.read(file.path)
       end
+
+      assert_empty errors
+      assert_equal ["from-kernel\n", "from-io\n"], @tracer1.events.map { |event| event[:content] }
+      assert_equal "from-kernel\nfrom-io\n", File.read(path)
     end
   ensure
-    $stdout = original_stdout
     Signal.trap('USR1', previous_handler || 'DEFAULT')
+  end
+
+  private
+
+  # Standard output is descriptor 1, so these tests point descriptor 1
+  # itself at +path+ (`IO#reopen` is dup2) and restore it afterwards, with
+  # `$stdout` on `STDOUT`.
+  def with_descriptor_one_redirected_to(path)
+    original_stdout = $stdout
+    STDOUT.flush
+    saved = STDOUT.dup
+    STDOUT.reopen(path, 'w')
+    $stdout = STDOUT
+    yield
+  ensure
+    STDOUT.flush
+    STDOUT.reopen(saved)
+    saved.close
+    $stdout = original_stdout
   end
 end
