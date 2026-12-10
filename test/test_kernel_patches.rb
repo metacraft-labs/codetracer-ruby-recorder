@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 
 require 'minitest/autorun'
+require 'tmpdir'
 require_relative '../gems/codetracer-pure-ruby-recorder/lib/codetracer/kernel_patches'
 
 class MockTracer
@@ -156,5 +157,84 @@ class TestKernelPatches < Minitest::Test
     assert_equal "detailed_print{key: \"value\", number: 123}", event_print[:content], "Content for print mismatch"
 
     CodeTracer::KernelPatches.uninstall(@tracer1)
+  end
+
+  # Stopping takes the stdout lock before removing the registration: once
+  # `uninstall` returns, no Event reaches the removed tracer, and the Events
+  # it recorded are a prefix of the bytes the writing thread wrote. Repeated
+  # for a second session in the same process.
+  def test_uninstall_while_another_thread_writes_records_nothing_after_it_returns
+    original_stdout = $stdout
+    Dir.mktmpdir('ct-kernel-patches-stop-') do |dir|
+      2.times do |session|
+        path = File.join(dir, "session-#{session}.txt")
+        tracer = MockTracer.new("session-#{session}")
+        written = 0
+        done = false
+        File.open(path, 'w') do |file|
+          $stdout = file
+          CodeTracer::KernelPatches.install(tracer)
+          writer = Thread.new do
+            until done
+              $stdout.write "s#{session}-#{written}\n"
+              written += 1
+            end
+          end
+          Thread.pass until written >= 200
+          CodeTracer::KernelPatches.uninstall(tracer)
+          at_stop = tracer.events.map { |event| event[:content] }
+          target = written + 200
+          Thread.pass until written >= target
+          done = true
+          writer.join
+          $stdout = original_stdout
+
+          refute_empty at_stop, "session #{session}: Events were recorded before stop"
+          assert_equal at_stop, tracer.events.map { |event| event[:content] },
+                       "session #{session}: no Event after uninstall returned"
+          file.flush
+          output = File.read(path)
+          assert output.start_with?(at_stop.join), "session #{session}: Events are a prefix of the output"
+          assert_operator at_stop.join.length, :<, output.length, "session #{session}: writes continued after stop"
+        end
+      end
+    end
+  ensure
+    $stdout = original_stdout
+  end
+
+  # Ruby refuses to lock a Monitor in a signal handler. A trap block that
+  # writes to stdout, or stops recording, while a recorder is registered must
+  # still work: the write is recorded and the stop takes effect.
+  def test_stdout_write_and_uninstall_in_a_trap_handler
+    skip 'SIGUSR1 is not available on this platform' unless Signal.list.key?('USR1')
+
+    original_stdout = $stdout
+    previous_handler = nil
+    Dir.mktmpdir('ct-kernel-patches-trap-') do |dir|
+      File.open(File.join(dir, 'out.txt'), 'w') do |file|
+        $stdout = file
+        CodeTracer::KernelPatches.install(@tracer1)
+        errors = []
+        previous_handler = Signal.trap('USR1') do
+          puts 'from-kernel'
+          $stdout.write "from-io\n"
+          CodeTracer::KernelPatches.uninstall(@tracer1)
+        rescue StandardError => error
+          errors << error
+        end
+        Process.kill('USR1', Process.pid)
+        Thread.pass until errors.any? || CodeTracer::KernelPatches.class_variable_get(:@@tracers).empty?
+        $stdout = original_stdout
+
+        assert_empty errors
+        assert_equal ["from-kernel\n", "from-io\n"], @tracer1.events.map { |event| event[:content] }
+        file.flush
+        assert_equal "from-kernel\nfrom-io\n", File.read(file.path)
+      end
+    end
+  ensure
+    $stdout = original_stdout
+    Signal.trap('USR1', previous_handler || 'DEFAULT')
   end
 end
