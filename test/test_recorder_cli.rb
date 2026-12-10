@@ -9,7 +9,9 @@
 #   is the fallback, and the CLI flag always takes precedence.
 # * `CODETRACER_RUBY_RECORDER_DISABLED=1` or `true` skips recording entirely
 #   while the target script still runs.
-# * Arguments after the program name reach the traced program.
+# * Arguments after the program name reach the traced program. A `--` right
+#   after the program name only separates them from it
+#   (`<path to ruby file> [-- <program args>]`).
 # * There is no `--format` flag: asking for one is a clear error.
 #
 # Every case runs the real CLI in a real subprocess with the real native
@@ -99,6 +101,36 @@ class RecorderCliTest < Minitest::Test
     assert_predicate status, :success?, "#{stdout}\n#{stderr}"
     assert_includes stdout, 'ARGV=["alpha", "beta"]'
     assert_recorded_into(out_dir, stdout + stderr)
+  end
+
+  # The README's Usage grammar is `<path to ruby file> [-- <program args>]`,
+  # and its example records `examples/runtime_code_execution.rb -- 2`: the `--`
+  # right after the program path separates the program from its own
+  # arguments, so the program sees ["2"], not ["--", "2"]. A disabled recorder
+  # runs the program with the same arguments.
+  def test_double_dash_after_the_program_separates_its_arguments
+    stdout, stderr, status = run_cli('--out-dir', 'traces', @program, '--', '2')
+
+    assert_predicate status, :success?, "#{stdout}\n#{stderr}"
+    assert_includes stdout, 'ARGV=["2"]'
+    assert_recorded_into(File.join(@dir, 'traces'), stdout + stderr)
+
+    stdout, stderr, status = run_cli(@program, '--', '2', env: { 'CODETRACER_RUBY_RECORDER_DISABLED' => '1' })
+
+    assert_predicate status, :success?, "disabled:\n#{stdout}\n#{stderr}"
+    assert_includes stdout, 'ARGV=["2"]', 'a disabled recorder passed the separator to the program'
+  end
+
+  # Only the `--` right after the program path is the separator: what follows
+  # it reaches the program as given, a further `--` included, and a `--` after
+  # a program argument is itself a program argument.
+  def test_only_the_double_dash_right_after_the_program_is_consumed
+    { %w[-- -- x] => 'ARGV=["--", "x"]', %w[a -- b] => 'ARGV=["a", "--", "b"]' }.each_with_index do |(args, seen), index|
+      stdout, stderr, status = run_cli('--out-dir', "traces-#{index}", @program, *args)
+
+      assert_predicate status, :success?, "<program> #{args.join(' ')}:\n#{stdout}\n#{stderr}"
+      assert_includes stdout, seen, "<program> #{args.join(' ')}"
+    end
   end
 
   # The recording writes the program's source next to the container, so the

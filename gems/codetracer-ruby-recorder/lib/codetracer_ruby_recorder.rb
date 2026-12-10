@@ -86,8 +86,14 @@ module CodeTracer
         exit 1
       end
 
-      # Remaining arguments after the program name are passed to the traced program
+      # Remaining arguments after the program name are passed to the traced
+      # program. A `--` right after the program name only separates the two:
+      # the README documents `<path to ruby file> [-- <program args>]`, so
+      # `prog.rb -- 2` runs prog.rb with ARGV == ["2"]. `order!` cannot drop
+      # it, because it stops at the program name, the first non-option. Only
+      # that one `--` is the separator; a later `--` belongs to the program.
       program_args = argv.dup
+      program_args.shift if program_args.first == '--'
 
       out_dir = options[:out_dir] || ENV['CODETRACER_RUBY_RECORDER_OUT_DIR'] || Dir.pwd
 
