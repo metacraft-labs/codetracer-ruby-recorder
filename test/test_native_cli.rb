@@ -217,6 +217,46 @@ class NativeCliTest < Minitest::Test
     assert_includes stderr, 'no .ct trace file produced', 'the CLI did not say why the run failed'
   end
 
+  # The counterpart of the test above: a run that DOES leave its container in
+  # the output directory is a successful recording, and exits 0 (the recorder
+  # CLI convention: "0 only when the recording completed"). That holds for a
+  # relative `--out-dir` too, which names a directory under the working
+  # directory the CLI was started in (the README example records with
+  # `--out-dir traces` and reads `traces/*.ct` back from the same place), even
+  # when the traced program changes its own working directory: the recording
+  # does not follow it, and neither may the check that looks for it.
+  #
+  # The CLI starts in a directory whose name holds glob metacharacters, as a
+  # project directory's name may: the relative `--out-dir` is resolved
+  # against it, and the result must not be read as a glob pattern.
+  def test_a_relative_out_dir_recording_succeeds_when_the_program_changes_directory
+    start = File.join(@root, 'project [1] {a}')
+    elsewhere = File.join(@root, 'elsewhere')
+    FileUtils.mkdir_p([start, elsewhere])
+    program = File.join(@root, 'chdir.rb')
+    File.write(program, <<~'RUBY')
+      Dir.chdir(ARGV.fetch(0))
+      puts "CWD=#{Dir.pwd}"
+    RUBY
+    stdout, stderr, status = run_cli({}, '--out-dir', 'traces', program, elsewhere, chdir: start)
+    cwd = stdout[/CWD=(.+)/, 1]
+    refute_nil cwd, "the traced program did not run\n#{stderr}"
+    assert_equal File.realpath(elsewhere), File.realpath(cwd.strip), 'the traced program did not change directory'
+
+    assert_predicate status, :success?,
+                     "a recording left in the relative --out-dir was reported as a failure\n#{stderr}"
+    refute_includes stderr, 'no .ct trace file produced'
+    # `base:` is taken literally, so the brackets and braces in `start` match
+    # themselves (`container_in` would read them as a pattern).
+    out_dir = File.join(start, 'traces')
+    containers = Dir.glob('*.ct', base: out_dir)
+    assert_equal 1, containers.length, "expected one .ct container in #{out_dir}"
+    assert_empty Dir.glob('**/*.ct', base: elsewhere),
+                 'the recording followed the program into the directory it changed to'
+    assert_includes step_lines(File.join(out_dir, containers.first), program), 2,
+                    'the line after the directory change was not recorded'
+  end
+
   private
 
   def run_cli(env, *args, chdir: @root)
