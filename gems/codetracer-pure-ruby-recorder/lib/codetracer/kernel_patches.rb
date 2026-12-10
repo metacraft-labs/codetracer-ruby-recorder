@@ -35,13 +35,17 @@ module CodeTracer
   #    `p`), and the converted strings are what gets written. A conversion
   #    with side effects (a `to_s` that itself prints) therefore runs once,
   #    as it does without the recorder.
-  # 2. A write and its Event happen while holding a `Monitor` owned by the
-  #    receiving IO, so threads writing concurrently produce Events in the
-  #    order their bytes reached the stream. No user code runs under the
-  #    monitor: arguments are converted before it is taken, only IO's own
-  #    (C) write runs inside it, and a `$stdout` whose `write` or `puts` is
-  #    the program's own Ruby code is called outside it, with the original
-  #    arguments.
+  # 2. A write and its Event happen while holding `STDOUT_LOCK`, one
+  #    `Monitor` for descriptor 1 shared by every IO object on it (`STDOUT`
+  #    and a separate `IO.new(1)` are distinct objects writing to the same
+  #    stream), so threads writing concurrently produce Events in the order
+  #    their bytes reached the stream, whichever objects they write through.
+  #    No user code runs under the lock: arguments are converted before it
+  #    is taken, only IO's own (C) write runs inside it, and a `$stdout`
+  #    whose `write` or `puts` is the program's own Ruby code is called
+  #    outside it, with the original arguments. Starting and stopping a
+  #    recorder take the same lock, so no Event reaches a recorder after
+  #    its `uninstall` returns.
   # 3. The Events concatenate to exactly the bytes written, in order. A
   #    Kernel call keeps its converted-but-unwritten arguments in a pending
   #    frame; if converting a later argument writes output of its own (in
@@ -78,12 +82,24 @@ module CodeTracer
     IO_FLUSH = IO.instance_method(:flush) unless const_defined?(:IO_FLUSH, false)
     OBJECT_METHOD = Kernel.instance_method(:method) unless const_defined?(:OBJECT_METHOD, false)
 
-    # One Monitor per receiving IO, created on first use. The map holds
-    # neither key nor value strongly: a monitor that is in use is referenced
-    # from the stack of the thread holding it, so it cannot be collected
-    # while it matters, and an IO that is gone needs no monitor.
-    @@output_monitors = ObjectSpace::WeakMap.new unless class_variable_defined?(:@@output_monitors)
-    @@output_monitors_lock = Mutex.new unless class_variable_defined?(:@@output_monitors_lock)
+    # The lock held from each recorded write to descriptor 1 through its
+    # Event (invariant 2). One for the descriptor, not one per IO object: with
+    # a lock per object, a thread writing through `STDOUT` and another writing
+    # and recording through `IO.new(1)` could record their Events in the
+    # opposite order to their bytes. Reentrant (a `Monitor`,
+    # https://docs.ruby-lang.org/en/3.4/Monitor.html), because a recorder's
+    # own callback may write or stop recording on the thread that holds it.
+    # It is taken only while a recorder is registered.
+    STDOUT_LOCK = Monitor.new unless const_defined?(:STDOUT_LOCK, false)
+
+    # One entry per thread waiting in `install`, `uninstall` or `reset` for
+    # STDOUT_LOCK. Ruby's locks are not fair: a thread writing in a loop
+    # releases the lock and takes it again before a waiting thread wakes, so
+    # a stop made while another thread writes could otherwise wait
+    # indefinitely. A writer that releases the lock while a change waits
+    # yields once to let it in. Only single-call Array operations (`<<`,
+    # `pop`, `empty?`) touch it, which Ruby's global VM lock keeps whole.
+    @@pending_registration_changes = [] unless class_variable_defined?(:@@pending_registration_changes)
 
     # The Kernel output calls of every thread and fiber whose arguments are
     # being converted, oldest first. Shared by all of them: a `to_s` that
@@ -133,7 +149,7 @@ module CodeTracer
         # write too); Ruby converts all arguments before writing any.
         strings = values.map { |value| KernelPatches.stdout_string(value) }
         location = caller_locations(1, 1).first
-        KernelPatches.synchronize_output(self) do
+        KernelPatches.synchronize_output do
           result = super(*strings)
           KernelPatches.record_stdout(location, KernelPatches.concat_output(strings))
           result
@@ -150,7 +166,7 @@ module CodeTracer
 
         string = KernelPatches.stdout_string(values.first)
         location = caller_locations(1, 1).first
-        KernelPatches.synchronize_output(self) do
+        KernelPatches.synchronize_output do
           written = super(string)
           KernelPatches.record_stdout_written(location, string, written)
           written
@@ -165,7 +181,7 @@ module CodeTracer
 
         string = KernelPatches.stdout_string(values.first)
         location = caller_locations(1, 1).first
-        KernelPatches.synchronize_output(self) do
+        KernelPatches.synchronize_output do
           written = super(string, **options)
           KernelPatches.record_stdout_written(location, string, written)
           written
@@ -222,8 +238,10 @@ module CodeTracer
     end
 
     def self.record_stdout(location, content)
-      # Snapshot registration before callbacks; no mutable iteration. The
-      # guard is per-thread and exception-safe.
+      # Snapshot registration before callbacks; no mutable iteration. Taken
+      # under STDOUT_LOCK, which `install`/`uninstall` also take, so a
+      # recorder stopped before this write's lock was taken receives nothing.
+      # The guard is per-thread and exception-safe.
       tracers = @@tracers.dup
       without_stdout_capture do
         tracers.each { |tracer| tracer.record_event(location.path, location.lineno, content) }
@@ -241,20 +259,28 @@ module CodeTracer
       record_stdout(location, string.byteslice(0, written))
     end
 
-    # Runs the block holding the Monitor of +io+, so that a write and its
-    # Event are not interleaved with another thread's.
+    # Runs the block holding STDOUT_LOCK, so that a write and its Event are
+    # not interleaved with another thread's, and a registration change waits
+    # for both.
+    #
+    # `Monitor#synchronize` takes the lock and protects its release in one C
+    # call, with no point between them where an asynchronous exception
+    # (`Thread#raise`, `Timeout`) could arrive and leave the lock held.
     #
     # A signal handler cannot take a lock (`Mutex#lock` raises ThreadError
     # "can't be called from trap context"); there the block runs without
-    # the monitor, as Ruby's own buffered writes do. A ThreadError raised by
+    # the lock, as Ruby's own buffered writes do. A ThreadError raised by
     # the block itself is not mistaken for that.
-    def self.synchronize_output(io)
+    def self.synchronize_output
       entered = false
       result = nil
-      output_monitor(io).synchronize do
+      STDOUT_LOCK.synchronize do
         entered = true
         result = yield
       end
+      # Let a waiting `install`/`uninstall` take the lock before this thread
+      # takes it again (see @@pending_registration_changes).
+      Thread.pass unless @@pending_registration_changes.empty? || STDOUT_LOCK.mon_owned?
       result
     rescue ThreadError
       raise if entered
@@ -262,8 +288,13 @@ module CodeTracer
       yield
     end
 
-    def self.output_monitor(io)
-      @@output_monitors_lock.synchronize { @@output_monitors[io] ||= Monitor.new }
+    # Runs a change to the registered recorders holding STDOUT_LOCK, after
+    # any write whose Event is in progress on another thread.
+    def self.change_registration(&block)
+      @@pending_registration_changes << true
+      synchronize_output(&block)
+    ensure
+      @@pending_registration_changes.pop
     end
 
     # The String an IO write converts +value+ to (`rb_obj_as_string`): a
@@ -405,7 +436,7 @@ module CodeTracer
     # +last+ says whether this ends the call (only then does `print` append
     # `$\`).
     def self.emit_pending(frame, last:)
-      synchronize_output(frame.io) do
+      synchronize_output do
         items = frame.items.shift(frame.items.length)
         chunks = kernel_output_chunks(frame, items, !frame.emitted, last)
         next if chunks.nil?
@@ -438,12 +469,21 @@ module CodeTracer
       end
     end
 
+    # The registration changes under STDOUT_LOCK; the Kernel methods are
+    # redefined after it is released, since that can run the program's own
+    # hooks (`method_added` and the like).
     def self.install(tracer)
-      return if @@tracers.include?(tracer)
-      @@tracers << tracer
+      first = change_registration do
+        next nil if @@tracers.include?(tracer)
+
+        @@tracers << tracer
+        @@tracers.length == 1
+      end
+      return if first.nil?
+
       IO.prepend(StdoutWrites) unless IO.ancestors.include?(StdoutWrites)
 
-      if @@tracers.length == 1
+      if first
         Kernel.module_eval do
           alias_method :codetracer_original_p, :p unless method_defined?(:codetracer_original_p)
           alias_method :codetracer_original_puts, :puts unless method_defined?(:codetracer_original_puts)
@@ -474,22 +514,30 @@ module CodeTracer
       end
     end
 
+    # Takes STDOUT_LOCK before it removes +tracer+, so a write whose Event
+    # is in progress on another thread completes first, and no Event reaches
+    # +tracer+ after this returns.
     def self.uninstall(tracer)
-      @@tracers.delete(tracer)
-
-      if @@tracers.empty? && Kernel.private_method_defined?(:codetracer_original_p)
-        Kernel.module_eval do
-          alias_method :p, :codetracer_original_p
-          alias_method :puts, :codetracer_original_puts
-          alias_method :print, :codetracer_original_print
-        end
+      last = change_registration do
+        @@tracers.delete(tracer)
+        @@tracers.empty?
       end
+      restore_kernel_methods if last
     end
 
     # Uninstall all active tracers and restore the original Kernel methods.
     def self.reset
-      @@tracers.dup.each do |tracer|
-        uninstall(tracer)
+      change_registration { @@tracers.clear }
+      restore_kernel_methods
+    end
+
+    def self.restore_kernel_methods
+      return unless Kernel.private_method_defined?(:codetracer_original_p)
+
+      Kernel.module_eval do
+        alias_method :p, :codetracer_original_p
+        alias_method :puts, :codetracer_original_puts
+        alias_method :print, :codetracer_original_print
       end
     end
   end

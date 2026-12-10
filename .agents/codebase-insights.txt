@@ -91,14 +91,22 @@ Stdout capture (`lib/codetracer/kernel_patches.rb`, identical in both gems;
 * "Stdout" means descriptor 1 (see the next note), on every path: the Kernel
   wrappers, `write`, `syswrite`, `write_nonblock`. Tests must therefore capture
   at descriptor 1 (`STDOUT.reopen(pipe)`), never by assigning `$stdout`.
-* A write and its Event happen under the receiving IO's Monitor, and no user
-  code runs while it is held: conversions happen before it is taken, and a
-  `$stdout` whose `write`/`puts` is the program's own Ruby code (a custom
-  object, an IO subclass) is called outside it with the original arguments;
-  StdoutWrites then records the writes it makes. Otherwise a `write` that
-  waits for another thread's `puts` deadlocks. In a signal handler the Monitor cannot be taken
-  (ThreadError "can't be called from trap context") and the write goes ahead
-  without it.
+* A write and its Event happen under `STDOUT_LOCK`, one Monitor for
+  descriptor 1 shared by every IO object on it (`STDOUT` and a separate
+  `IO.new(1)` are different objects writing to the same stream, so a lock per
+  object would let their Events cross). No user code runs while it is held:
+  conversions happen before it is taken, and a `$stdout` whose `write`/`puts`
+  is the program's own Ruby code (a custom object, an IO subclass) is called
+  outside it with the original arguments; StdoutWrites then records the
+  writes it makes. Otherwise a `write` that waits for another thread's `puts`
+  deadlocks. In a signal handler the lock cannot be taken (ThreadError
+  "can't be called from trap context") and the write goes ahead without it.
+* `install`, `uninstall` and `reset` change the recorder list under the same
+  lock, so a stop waits for a write whose Event is in progress and no Event
+  reaches a stopped recorder; the Kernel methods are redefined outside it.
+  Ruby's locks are not fair, so while such a change waits
+  (`@@pending_registration_changes`) a writer yields once after releasing the
+  lock; without that a thread writing in a loop starves the stop.
 * `puts []` writes nothing (Ruby 3.1-3.3); only `puts` with no arguments
   writes an empty line.
 

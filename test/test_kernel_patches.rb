@@ -604,4 +604,135 @@ class TestKernelPatches < Minitest::Test
     @tracer1.clear_events
     assert_equal "a\nFb\n", assert_recording_transparent(-> { [ElsewhereWriter.new(:fiber)] }) { |v| puts 'a', v }
   end
+
+  # --- One lock for descriptor 1 ----------------------------------------------
+
+  # Slow to record only thread `a`'s writes: `a` writes, then stays in its
+  # Event while `b` writes. With a lock per IO object, `b` writing through a
+  # different object than `a` would write and record during that pause, and
+  # the Events would come out in the opposite order to the bytes.
+  class SlowForATracer < MockTracer
+    def record_event(path, lineno, content)
+      sleep 0.005 if content.start_with?('a')
+      super
+    end
+  end
+
+  # `STDOUT` and `IO.new(1)` are distinct objects on the same descriptor;
+  # writes through both are ordered by the one stdout lock.
+  def test_writes_through_distinct_objects_on_descriptor_one_record_in_byte_order
+    tracer = SlowForATracer.new
+    CodeTracer::KernelPatches.install(tracer)
+    printed = captured_stdout do
+      alias_out = IO.new(1, autoclose: false)
+      refute alias_out.equal?(STDOUT)
+      [STDOUT, alias_out].each { |io| io.sync = true }
+      gate = Queue.new
+      writers = { 'a' => STDOUT, 'b' => alias_out }.map do |name, io|
+        Thread.new do
+          gate.pop
+          20.times do |i|
+            io.write("#{name}#{i}\n")
+            Thread.pass
+          end
+        end
+      end
+      2.times { gate << true }
+      writers.each(&:join)
+    end
+    CodeTracer::KernelPatches.uninstall(tracer)
+    assert_equal 40, printed.lines.size
+    assert_equal printed, recorded_contents(tracer)
+  end
+
+  # --- Stopping takes the stdout lock -----------------------------------------
+
+  # A tracer that, on its +pause_at+-th Event, tells the test it is
+  # recording (`paused`) and then pauses before appending the Event. The
+  # test stops recording at exactly that moment: a write's Event is in
+  # progress. A stop that does not wait for the stdout lock returns while
+  # the Event is still to be appended, so it arrives after the stop.
+  class PausingTracer < MockTracer
+    attr_reader :paused
+
+    def initialize(name, pause_at)
+      super(name)
+      @pause_at = pause_at
+      @paused = Queue.new
+    end
+
+    def record_event(path, lineno, content)
+      if events.size == @pause_at && @paused.empty?
+        @paused << true
+        sleep 0.05
+      end
+      super
+    end
+  end
+
+  # Once `uninstall` returns, no Event reaches the removed tracer, and the
+  # Events it recorded are a prefix of the bytes the writing thread wrote.
+  # Repeated for a second session in the same process.
+  def test_uninstall_while_another_thread_writes_records_nothing_after_it_returns
+    2.times do |session|
+      tracer = PausingTracer.new("session-#{session}", 200)
+      written = 0
+      done = false
+      at_stop = nil
+      printed = captured_stdout do
+        CodeTracer::KernelPatches.install(tracer)
+        writer = Thread.new do
+          until done
+            $stdout.write "s#{session}-#{written}\n"
+            written += 1
+          end
+        end
+        tracer.paused.pop
+        CodeTracer::KernelPatches.uninstall(tracer)
+        at_stop = tracer.events.map { |event| event[:content] }
+        target = written + 200
+        Thread.pass until written >= target
+        done = true
+        writer.join
+      end
+
+      refute_empty at_stop, "session #{session}: Events were recorded before stop"
+      assert_equal at_stop, tracer.events.map { |event| event[:content] },
+                   "session #{session}: no Event after uninstall returned"
+      assert printed.start_with?(at_stop.join), "session #{session}: Events are a prefix of the output"
+      assert_operator at_stop.join.length, :<, printed.length, "session #{session}: writes continued after stop"
+    end
+  end
+
+  # A signal handler cannot take a lock, and `uninstall` takes the stdout
+  # lock: stopping from a `trap` block must still work, and what the block
+  # printed before stopping is recorded.
+  def test_uninstall_from_a_signal_handler
+    skip 'no SIGUSR2 on this platform' unless Signal.list.key?('USR2')
+    CodeTracer::KernelPatches.install(@tracer1)
+    previous = nil
+    errors = []
+    printed = captured_stdout do
+      previous = trap('USR2') do
+        puts 'from trap'
+        CodeTracer::KernelPatches.uninstall(@tracer1)
+      rescue StandardError => error
+        errors << error
+      end
+      Process.kill('USR2', Process.pid)
+      # Bounded, so that a handler that never runs fails the test below
+      # instead of hanging the suite.
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 5
+      until errors.any? || CodeTracer::KernelPatches.class_variable_get(:@@tracers).empty? ||
+            Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+        sleep 0.01
+      end
+    end
+    assert_empty errors
+    assert_empty CodeTracer::KernelPatches.class_variable_get(:@@tracers), 'the handler stopped recording'
+    assert_equal "from trap\n", printed
+    assert_equal printed, recorded_contents
+  ensure
+    trap('USR2', previous || 'DEFAULT')
+  end
 end
