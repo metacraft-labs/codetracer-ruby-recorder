@@ -151,6 +151,50 @@ class StdoutReceiverIdentityTest < Minitest::Test
     end
   end
 
+  # `IO#syswrite` and `IO#write_nonblock` bypass `write`, and follow
+  # descriptor 1 the same way: while `$stdout` holds a File they record
+  # nothing for `$stdout`, and one Event for `STDOUT` and for another IO
+  # object on descriptor 1; `STDOUT` reopened onto a file is still standard
+  # output. Only these two methods write here, so no buffered `write` is
+  # pending when they hand their bytes to the descriptor.
+  RAW_RECEIVER_PROGRAM = <<~'RUBY'
+    original = $stdout
+    $stdout = File.open(File.join(__dir__, 'raw-file-target.txt'), 'w')
+    $stdout.syswrite "global-syswrite-to-file\n"
+    $stdout.write_nonblock "global-nonblock-to-file\n"
+    STDOUT.syswrite "constant-syswrite-while-file\n"
+    STDOUT.write_nonblock "constant-nonblock-while-file\n"
+    alias_io = IO.for_fd(1, autoclose: false)
+    alias_io.syswrite "alias-syswrite-while-file\n"
+    alias_io.write_nonblock "alias-nonblock-while-file\n"
+    $stdout.close
+    $stdout = original
+    $stdout.syswrite "restored-syswrite\n"
+    $stdout.write_nonblock "restored-nonblock\n"
+    STDOUT.reopen(File.join(__dir__, 'raw-reopened.txt'), 'w')
+    STDOUT.syswrite "after-reopen-syswrite\n"
+    STDOUT.write_nonblock "after-reopen-nonblock\n"
+  RUBY
+
+  RAW_BEFORE_REOPEN = "constant-syswrite-while-file\nconstant-nonblock-while-file\n" \
+                      "alias-syswrite-while-file\nalias-nonblock-while-file\n" \
+                      "restored-syswrite\nrestored-nonblock\n"
+  RAW_AFTER_REOPEN = "after-reopen-syswrite\nafter-reopen-nonblock\n"
+
+  def test_syswrite_and_write_nonblock_follow_descriptor_one_not_the_stdout_global
+    BACKENDS.each_key do |backend|
+      Dir.mktmpdir("ct-stdout-receiver-raw-#{backend}-") do |root|
+        program = write_program(root, RAW_RECEIVER_PROGRAM)
+        stdout, output_dir = record_cli(backend, root, program)
+        assert_equal "global-syswrite-to-file\nglobal-nonblock-to-file\n",
+                     Utf8IO.read(File.join(root, 'raw-file-target.txt')), backend
+        assert_equal RAW_BEFORE_REOPEN, stdout, backend
+        assert_equal RAW_AFTER_REOPEN, Utf8IO.read(File.join(root, 'raw-reopened.txt')), backend
+        assert_descriptor_one_events(written(backend, output_dir), RAW_BEFORE_REOPEN + RAW_AFTER_REOPEN, backend)
+      end
+    end
+  end
+
   private
 
   def write_program(root, source)

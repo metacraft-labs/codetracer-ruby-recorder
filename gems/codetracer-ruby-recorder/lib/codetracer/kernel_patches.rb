@@ -85,11 +85,12 @@ module CodeTracer
       !@@tracers.empty? && !Thread.current.thread_variable_get(STDOUT_CAPTURE_GUARD)
     end
 
-    # Whether a physical write on +receiver+ records an Event: it is the
-    # active stdout receiver, recording is on, and the write is not the
-    # delegated re-entry of a write already being recorded.
+    # Whether a physical write on +receiver+ records an Event: recording is
+    # on, the write is not the delegated re-entry of a write already being
+    # recorded, and +receiver+ is on descriptor 1 (`stdout_receiver?`), the
+    # same test `write` makes.
     def self.capture_stdout_on?(receiver)
-      receiver.equal?($stdout) && capture_stdout?
+      capture_stdout? && stdout_receiver?(receiver)
     end
 
     # The String an IO write method converts +value+ to (`rb_obj_as_string`:
