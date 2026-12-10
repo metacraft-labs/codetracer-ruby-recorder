@@ -161,6 +161,37 @@ class NativeValueEncodingTest < Minitest::Test
                  'a value recorded after an unreadable one in the same step was damaged'
   end
 
+  # A method called on a named class or module records its receiver -- the
+  # `self` argument of the call -- by the constant's name, as the oracle
+  # does, so a reader sees `Ledger.open` called on `Ledger` rather than on an
+  # address that differs from run to run.
+  def test_a_named_class_or_module_receiver_is_recorded_by_its_name
+    program = <<~RUBY
+      class Ledger
+        def self.open(name)
+          name
+        end
+      end
+
+      module Units
+        def self.scale(value)
+          value * 2
+        end
+      end
+
+      Ledger.open('cash')
+      Units.scale(3)
+      puts '#{COMPLETION_MARKER}'
+    RUBY
+    methods = %w[open scale]
+    oracle = oracle_receivers(record(PURE_RECORDER, program, 'receivers-pure'), methods)
+    native = native_receivers(native_bundle(record(NATIVE_RECORDER, program, 'receivers-native')), methods)
+
+    assert_equal [%w[Raw Class Ledger], %w[Raw Module Units]], oracle.values_at(*methods),
+                 'the oracle no longer records a class receiver by name; revisit this test'
+    assert_equal oracle, native, 'the native recorder records a class or module receiver differently'
+  end
+
   private
 
   # Record `source` with `recorder_bin` and return the output directory.
@@ -193,6 +224,45 @@ class NativeValueEncodingTest < Minitest::Test
       last[var_names.fetch(value.fetch('variable_id'))] = value.fetch('value')
     end
     last.transform_values { |value| canonical(value, type_names) }
+  end
+
+  # The canonical `self` argument of the first call to each method in
+  # `method_names` in the oracle's `trace.json`. A method is matched on its
+  # name after the `#` that qualifies it with the receiver's class; `Call`
+  # events index the `Function` events with their `function_id`.
+  def oracle_receivers(out_dir, method_names)
+    events = JSON.parse(Utf8IO.read(File.join(out_dir, 'trace.json')))
+    type_names = events.filter_map { |event| event['Type']&.fetch('lang_type') }
+    var_names = events.filter_map { |event| event['VariableName'] }
+    functions = events.filter_map { |event| event['Function']&.fetch('name') }
+    calls = events.filter_map { |event| event['Call'] }.map do |call|
+      [functions.fetch(call.fetch('function_id')),
+       call.fetch('args').map { |arg| [var_names.fetch(arg.fetch('variable_id')), arg.fetch('value')] }]
+    end
+    first_receivers(calls, method_names, type_names)
+  end
+
+  # The canonical `self` argument of the first call to each method in
+  # `method_names` in a native recording decoded by `ct-print --full`.
+  def native_receivers(bundle, method_names)
+    calls = bundle.fetch('events').select { |event| event['kind'] == 'call_entry' }.map do |event|
+      [event.fetch('function'), event.fetch('args').map { |arg| [arg.fetch('varname'), arg.fetch('value')] }]
+    end
+    first_receivers(calls, method_names, bundle.fetch('types'))
+  end
+
+  # `calls` is a list of `[function name, [[arg name, value], ...]]`.
+  def first_receivers(calls, method_names, type_names)
+    receivers = {}
+    calls.each do |function, args|
+      method = function.split('#').last
+      next unless method_names.include?(method) && !receivers.key?(method)
+
+      receiver = args.to_h.fetch('self') { flunk "the call to #{function} has no self argument: #{args.inspect}" }
+      receivers[method] = canonical(receiver, type_names)
+    end
+    assert_equal method_names.sort, receivers.keys.sort, "calls recorded: #{calls.map(&:first).inspect}"
+    receivers
   end
 
   # The native recording in `out_dir`, decoded by `ct-print --full`.
