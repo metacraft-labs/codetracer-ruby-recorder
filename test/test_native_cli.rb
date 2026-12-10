@@ -181,6 +181,42 @@ class NativeCliTest < Minitest::Test
                     'after flush_trace the span entry points must report "not recording"'
   end
 
+  # `trace_ruby_file` checks that the run left a `.ct` container in the
+  # output directory ("Verify trace files were actually produced") and
+  # reports a run that did not as a failure: the CLI warns and exits
+  # non-zero instead of reporting success for a recording that does not
+  # exist. Here the traced program removes its own container while it is
+  # being written.
+  def test_a_run_that_leaves_no_recording_behind_is_reported_as_a_failure
+    out_dir = File.join(@root, 'vanishing')
+    program = File.join(@root, 'vanishing.rb')
+    File.write(program, <<~'RUBY')
+      removed = Dir.glob(File.join(ARGV.fetch(0), '*.ct')).count do |container|
+        File.delete(container)
+        true
+      rescue SystemCallError
+        false
+      end
+      puts "REMOVED=#{removed}"
+    RUBY
+    stdout, stderr, status = run_cli({}, '--out-dir', out_dir, program, out_dir)
+    removed = stdout[/REMOVED=(\d+)/, 1]
+    refute_nil removed, "the traced program did not run\n#{stderr}"
+
+    if Gem.win_platform? && removed == '0'
+      # Windows refuses to delete a file another handle holds open, so the
+      # container survives and the run is a success.
+      assert_predicate status, :success?, stderr
+      assert_equal 1, Dir.glob(File.join(out_dir, '*.ct')).length
+      return
+    end
+
+    assert_equal '1', removed, "the traced program found no container to remove\n#{stderr}"
+    assert_empty Dir.glob(File.join(out_dir, '*.ct'))
+    refute_predicate status, :success?, 'a run that left no .ct container was reported as a success'
+    assert_includes stderr, 'no .ct trace file produced', 'the CLI did not say why the run failed'
+  end
+
   private
 
   def run_cli(env, *args, chdir: @root)
