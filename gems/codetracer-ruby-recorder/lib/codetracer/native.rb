@@ -358,6 +358,14 @@ module CodeTracer
         found ? found[1] : default
       end
 
+      # The path `load_extension!` `require`s the compiled extension from:
+      # `codetracer_ruby_recorder.<DLEXT>` in the gem's Cargo release
+      # directory.  Exposed so a load failure can name the file it concerns.
+      def extension_path
+        ext_dir = File.expand_path('../../ext/native_tracer/target/release', __dir__)
+        File.join(ext_dir, "codetracer_ruby_recorder.#{RbConfig::CONFIG['DLEXT']}")
+      end
+
       # Load the compiled extension into this process, idempotently.
       #
       # Shared by {CodeTracer::RubyRecorder} (which then constructs a recorder)
@@ -369,12 +377,15 @@ module CodeTracer
       # `require` wants `codetracer_ruby_recorder.<ext>`, so the freshly built
       # artifact is linked (or copied, on filesystems without symlinks) under
       # the name `require` expects.
+      #
+      # Raises `LoadError` when the extension is missing or cannot be loaded
+      # (corrupt, or built for another Ruby); {extension_path} names the file
+      # it tried.
       def load_extension!
         return true if defined?(::CodeTracerNativeRecorder)
 
-        ext_dir = File.expand_path('../../ext/native_tracer/target/release', __dir__)
-        dlext = RbConfig::CONFIG['DLEXT']
-        target_path = File.join(ext_dir, "codetracer_ruby_recorder.#{dlext}")
+        target_path = extension_path
+        ext_dir = File.dirname(target_path)
         alt_path = %w[so bundle dylib dll]
                    .map { |ext| File.join(ext_dir, "libcodetracer_ruby_recorder.#{ext}") }
                    .find { |path| File.exist?(path) }
