@@ -5,11 +5,47 @@ module CodeTracer
     @@tracers = []
     STDOUT_CAPTURE_GUARD = :codetracer_stdout_capture_suppressed
 
+    # Standard output is the stream on file descriptor 1, whichever Ruby
+    # reference reaches it (`STDOUT`, `$stdout`, `IO.new(1)` or any alias):
+    # a recorded Write Event is a write to an IO object whose descriptor is 1
+    # when the write is made. The `$stdout` global is not the test. After
+    # `$stdout = File.open(...)` (or a socket, or a `StringIO`) Kernel and
+    # `$stdout` writes go elsewhere and record nothing, while a `STDOUT`
+    # write made meanwhile still reaches descriptor 1 and records an Event.
+    # `IO#reopen` keeps an object's descriptor (it is `dup2`), so `STDOUT`
+    # reopened onto a file stays standard output, as under a shell
+    # redirection. See https://docs.ruby-lang.org/en/3.4/IO.html#method-i-fileno
+    # and https://docs.ruby-lang.org/en/3.4/IO.html#method-i-reopen.
+    # Both gems ship this file and a process can load both copies; the
+    # guards keep the second load from redefining (and warning about) them.
+    STDOUT_FILENO = 1 unless const_defined?(:STDOUT_FILENO, false)
+
+    # Bound once at load time, so a user class that overrides `fileno` (or
+    # `is_a?`) on its IO subclass, or on the object it assigns to `$stdout`,
+    # neither decides the answer nor runs inside the recorder's check.
+    IO_FILENO = IO.instance_method(:fileno) unless const_defined?(:IO_FILENO, false)
+
+    # True when +receiver+ is an IO object on descriptor 1 right now.
+    # `Module#===` asks the receiver's class chain without dispatching on
+    # the receiver, so any object (a `StringIO`, a user wrapper, even a
+    # `BasicObject`) can be asked. A closed IO has no descriptor
+    # (`fileno` raises `IOError`) and is not standard output; the write that
+    # follows raises Ruby's own error for it.
+    def self.stdout_receiver?(receiver)
+      return false unless IO === receiver
+
+      IO_FILENO.bind_call(receiver) == STDOUT_FILENO
+    rescue IOError
+      false
+    end
+
     # Delegate to the real IO writer. Ruby puts/print pass their actual
     # converted chunks here, so newline/array formatting remains Ruby's own.
+    # The capture check comes first so an unrecorded process pays nothing
+    # more than before for a write.
     module StdoutWrites
       def write(*values)
-        return super unless equal?($stdout) && KernelPatches.capture_stdout?
+        return super unless KernelPatches.capture_stdout? && KernelPatches.stdout_receiver?(self)
 
         strings = values.map { |value| value.is_a?(String) ? value : format('%s', value) }
         result = super(*strings)
@@ -51,7 +87,13 @@ module CodeTracer
           alias_method :codetracer_original_puts, :puts unless method_defined?(:codetracer_original_puts)
           alias_method :codetracer_original_print, :print unless method_defined?(:codetracer_original_print)
 
+          # Kernel#p, #puts and #print write to `$stdout`. When that is not on
+          # descriptor 1 their output is not standard output: each delegates
+          # unrecorded and unguarded, so a `$stdout` object that itself writes
+          # to descriptor 1 still records that write through StdoutWrites.
           define_method(:p) do |*args|
+            return codetracer_original_p(*args) unless KernelPatches.stdout_receiver?($stdout)
+
             loc = caller_locations(1, 1).first
             content = if args.length == 1 && args.first.is_a?(Array)
               args.first.map(&:inspect).join("\n") + "\n"
@@ -65,6 +107,8 @@ module CodeTracer
           end
 
           define_method(:puts) do |*args|
+            return codetracer_original_puts(*args) unless KernelPatches.stdout_receiver?($stdout)
+
             loc = caller_locations(1, 1).first
             @@tracers.each do |t|
               t.record_event(loc.path, loc.lineno, args.join("\n") + "\n")
@@ -73,6 +117,8 @@ module CodeTracer
           end
 
           define_method(:print) do |*args|
+            return codetracer_original_print(*args) unless KernelPatches.stdout_receiver?($stdout)
+
             loc = caller_locations(1, 1).first
             @@tracers.each do |t|
               t.record_event(loc.path, loc.lineno, args.join)
