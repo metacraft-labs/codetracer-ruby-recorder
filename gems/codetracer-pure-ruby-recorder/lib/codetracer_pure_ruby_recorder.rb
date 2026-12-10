@@ -354,7 +354,7 @@ module CodeTracer
         @call_depth += 1
         arg_records = prepare_args(tp)
         @record.register_step(tp.path, tp.lineno)
-        @record.register_call(tp.path, tp.lineno, method_name, arg_records)
+        call_key = @record.register_call(tp.path, tp.lineno, method_name, arg_records)
         # Emit BindVariable + Assignment events for each
         # parameter so the db-backend can resolve parameter-binding
         # hops as Path A (confidence 1.0) without re-deriving them
@@ -365,11 +365,12 @@ module CodeTracer
         param_names = tp.parameters.map { |(_kind, name)| name&.to_s }.compact
         # Notify the reconstructor before draining events so the
         # `last_call_key` it stamps onto FunctionReturn shapes
-        # references this call.  CallKey here is the count of
-        # CallRecords emitted so far (1-indexed to match the trace
-        # format's `CallKey(1)` convention; the recorder mints them
-        # sequentially as Call events are appended to `@events`).
-        @assignment_reconstructor.note_call(@call_depth)
+        # references this call.  The key is the one `register_call`
+        # minted: the call's position among the Call events recorded
+        # so far, counting from 0 (the `<top-level>` call in a CLI
+        # recording).  It is not the call depth, which calls made one
+        # after another from the same frame share.
+        @assignment_reconstructor.note_call(call_key)
         events = @assignment_reconstructor.on_call(
           tp.binding,
           param_names,
