@@ -516,6 +516,12 @@ module CodeTracer
     # Once `@active` is cleared, `enable_tracepoints` does nothing until the
     # next `start`, so the first callback that runs leaves every tracepoint
     # off.
+    #
+    # One case remains open: a callback that is already past that check when
+    # `stop` runs (on another thread, or interrupted by a signal handler that
+    # calls `stop`) still switches the tracepoints back on, and `tracing`
+    # reads true, until the next event. That event is recorded, and its
+    # callback leaves every tracepoint off.
     def stop
       @active = false
       disable_tracepoints
