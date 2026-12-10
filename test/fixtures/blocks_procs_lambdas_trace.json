@@ -1157,7 +1157,7 @@
       "from": {
         "kind": "FunctionReturn",
         "data": {
-          "call_key": 1
+          "call_key": 4
         }
       }
     }
@@ -1651,7 +1651,7 @@
       "from": {
         "kind": "FunctionReturn",
         "data": {
-          "call_key": 1
+          "call_key": 5
         }
       }
     }

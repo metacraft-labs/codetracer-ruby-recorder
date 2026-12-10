@@ -31,23 +31,23 @@ class AssignmentEventsTest < Minitest::Test
   end
 
   # Run the pure-Ruby recorder against the supplied program source and
-  # return the parsed trace.
-  def trace_program(source, name:)
+  # return the parsed trace.  With `library_api: true` the program runs
+  # directly instead of under the recorder CLI: it drives the recorder's
+  # library API itself and gets the output directory as its argument.
+  def trace_program(source, name:, library_api: false)
     program_path = File.join(TMP_DIR, "#{name}.rb")
     File.write(program_path, source)
     out_dir = File.join(TMP_DIR, name)
     FileUtils.rm_rf(out_dir)
     FileUtils.mkdir_p(out_dir)
 
+    lib = File.join(ROOT, 'gems/codetracer-pure-ruby-recorder/lib')
     recorder = File.join(ROOT, 'gems/codetracer-pure-ruby-recorder/bin/codetracer-pure-ruby-recorder')
-    cmd = [
-      RbConfig.ruby,
-      '-I', File.join(ROOT, 'gems/codetracer-pure-ruby-recorder/lib'),
-      recorder,
-      '-o', out_dir,
-      '--',
-      program_path
-    ]
+    cmd = if library_api
+            [RbConfig.ruby, '-I', lib, program_path, out_dir]
+          else
+            [RbConfig.ruby, '-I', lib, recorder, '-o', out_dir, '--', program_path]
+          end
     stdout, stderr, status = Utf8IO.capture3(*cmd)
     raise "tracer failed (#{status}): #{stderr}\nstdout: #{stdout}" unless status.success?
 
@@ -143,6 +143,67 @@ class AssignmentEventsTest < Minitest::Test
     binds = bind_variable_names(trace)
     assert_includes binds, 'x',
                     "expected BindVariable for block parameter `x`, got #{binds.inspect}"
+  end
+
+  # -----------------------------------------------------------------
+  # RValue::FunctionReturn names the call that produced the value by its
+  # call key: the call's position among the trace's Call events,
+  # counting from 0.
+  # -----------------------------------------------------------------
+
+  # The name of the function each Call event calls, in recording order:
+  # the index into this list is the call's key.
+  def recorded_calls(trace)
+    functions = trace.filter_map { |event| event.dig('Function', 'name') }
+    trace.filter_map { |event| functions.fetch(event['Call']['function_id']) if event.key?('Call') }
+  end
+
+  # name -> call key, for every name whose last Assignment is a
+  # FunctionReturn.
+  def function_return_keys(trace)
+    resolve_assignments(trace).to_h.filter_map do |name, rvalue|
+      [name, rvalue.dig('data', 'call_key')] if rvalue['kind'] == 'FunctionReturn'
+    end.to_h
+  end
+
+  # Calls made one after another from the same frame all run at the same
+  # depth, but each is a different call: every value names the call that
+  # returned it.  `f` is called twice so a key that named the function
+  # rather than the call would not pass either.
+  def test_function_return_names_each_call_not_the_call_depth
+    trace = trace_program(<<~RUBY, name: 'function_return_per_call')
+      def f(value)
+        value + 1
+      end
+      def g(value)
+        value * 2
+      end
+      a = f(1)
+      b = g(2)
+      c = f(3)
+      puts a + b + c
+    RUBY
+    assert_equal ['<top-level>', 'f', 'g', 'f'], recorded_calls(trace)
+    assert_equal({ 'a' => 1, 'b' => 2, 'c' => 3 }, function_return_keys(trace))
+  end
+
+  # Through the library API the recording has no `<top-level>` call, so
+  # the first method called while recording is call 0.  (Counting method
+  # calls from 1 would pass the CLI test above, but not this one.)
+  def test_function_return_through_the_library_api_counts_calls_from_zero
+    trace = trace_program(<<~RUBY, name: 'function_return_library_api', library_api: true)
+      require 'codetracer_pure_ruby_recorder'
+      def increment(value)
+        value + 1
+      end
+      recorder = CodeTracer::PureRubyRecorder.new(ARGV.fetch(0))
+      recorder.start
+      result = increment(1)
+      recorder.stop
+      recorder.flush_trace
+    RUBY
+    assert_equal ['increment'], recorded_calls(trace)
+    assert_equal({ 'result' => 0 }, function_return_keys(trace))
   end
 
   # -----------------------------------------------------------------
