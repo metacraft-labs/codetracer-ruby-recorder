@@ -5,22 +5,74 @@ module CodeTracer
     @@tracers = []
     STDOUT_CAPTURE_GUARD = :codetracer_stdout_capture_suppressed
 
-    # Delegate to the real IO writer. Ruby puts/print pass their actual
-    # converted chunks here, so newline/array formatting remains Ruby's own.
+    # The physical writes to the stdout receiver. Each delegates to the real
+    # IO method with arguments converted exactly once, then records one Event.
+    #
+    # `IO#write` is what `puts`, `print`, `printf`, `putc`, `<<` and
+    # `Kernel#display` reach through Ruby's own dispatch, so newline/array
+    # formatting remains Ruby's own. `IO#syswrite` and `IO#write_nonblock` hand
+    # their buffer to the descriptor without calling `write`
+    # (https://docs.ruby-lang.org/en/3.4/IO.html#method-i-syswrite,
+    # https://docs.ruby-lang.org/en/3.4/IO.html#method-i-write_nonblock), so
+    # they are intercepted in their own right.
     module StdoutWrites
       def write(*values)
-        return super unless equal?($stdout) && KernelPatches.capture_stdout?
+        return super unless KernelPatches.capture_stdout_on?(self)
 
-        strings = values.map { |value| value.is_a?(String) ? value : format('%s', value) }
+        strings = values.map { |value| KernelPatches.stdout_string(value) }
         result = super(*strings)
-        location = caller_locations(1, 1).first
-        KernelPatches.record_stdout(location, strings.join)
+        KernelPatches.record_stdout(caller_locations(1, 1).first, strings.join)
         result
+      end
+
+      # Any other arity is left to the original method, which raises the
+      # original ArgumentError.
+      def syswrite(*values)
+        return super unless values.length == 1 && KernelPatches.capture_stdout_on?(self)
+
+        string = KernelPatches.stdout_string(values.first)
+        written = super(string)
+        KernelPatches.record_stdout_written(caller_locations(1, 1).first, string, written)
+        written
+      end
+
+      def write_nonblock(*values, **options)
+        return super unless values.length == 1 && KernelPatches.capture_stdout_on?(self)
+
+        string = KernelPatches.stdout_string(values.first)
+        written = super(string, **options)
+        KernelPatches.record_stdout_written(caller_locations(1, 1).first, string, written)
+        written
       end
     end
 
     def self.capture_stdout?
       !@@tracers.empty? && !Thread.current.thread_variable_get(STDOUT_CAPTURE_GUARD)
+    end
+
+    # Whether a physical write on +receiver+ records an Event: it is the
+    # active stdout receiver, recording is on, and the write is not the
+    # delegated re-entry of a write already being recorded.
+    def self.capture_stdout_on?(receiver)
+      receiver.equal?($stdout) && capture_stdout?
+    end
+
+    # The String an IO write method converts +value+ to (`rb_obj_as_string`:
+    # `to_s`, or the default `Object#to_s` when that returns a non-String),
+    # computed once so the bytes written and the bytes recorded are the same.
+    def self.stdout_string(value)
+      value.is_a?(String) ? value : format('%s', value)
+    end
+
+    # Record the bytes a `syswrite` / `write_nonblock` of +string+ reports
+    # written: the first +written+ bytes, so a partial nonblocking write
+    # records only its prefix. A call that wrote nothing (it returned 0, or
+    # `:wait_writable` under `exception: false`) records no Event; one that
+    # raised never reaches this point.
+    def self.record_stdout_written(location, string, written)
+      return unless written.is_a?(Integer) && written.positive?
+
+      record_stdout(location, string.byteslice(0, written))
     end
 
     def self.without_stdout_capture
