@@ -303,10 +303,17 @@ module CodeTracer
     end
 
     def classify_rhs(rhs, current_locals)
-      # Strip a trailing comma (`a, b = pair` -> we see `a =` from
-      # the regex above, but `b =` isn't a thing in Ruby's grammar
-      # so this branch is mostly defensive).
-      rhs = rhs.sub(/,\s*\z/, '')
+      # A trailing comma is kept, not stripped: the value continues on
+      # the next line, so `x = y,` / `z` is the implicit Array
+      # `x = [y, z]`
+      # (https://docs.ruby-lang.org/en/3.4/syntax/assignment_rdoc.html#label-Implicit+Array+Assignment),
+      # not a copy of `y`.  With the comma in place none of the
+      # single-value shapes below matches, and the value falls through
+      # to a Compound of the locals this line reads.  The same text can
+      # also be an element of a multi-line literal (`a = [` / `c = y,` /
+      # `]`, a statement Ruby reports at the line of its first element),
+      # where `c` is a copy of `y`; one line cannot tell the two apart,
+      # and a Compound is true of both.
 
       # Literal: integers, floats, strings, symbols, true/false/nil.
       if rhs.match?(/\A-?\d+(\.\d+)?\z/) ||

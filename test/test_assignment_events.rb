@@ -322,6 +322,47 @@ class AssignmentEventsTest < Minitest::Test
     assert_equal %w[Simple first], [second['kind'], second['source_name']]
   end
 
+  # A trailing comma continues the right-hand side on the next line:
+  # `x = y,` / `z` is `x = [y, z]`, an Array, not a copy of `y`.  The
+  # classifier reads one source line, so it sees only the first element;
+  # whatever that element's shape, the value is a Compound of the locals it
+  # reads.  `x` may or may not list `z`, which is on the next line.
+  def test_a_value_continued_after_a_trailing_comma_is_compound
+    trace = trace_program(<<~RUBY, name: 'trailing_comma')
+      def triple(value)
+        value * 3
+      end
+      Size = Struct.new(:width, :height)
+      box = Size.new(3, 4)
+      items = [10, 20]
+      y = 1
+      z = 2
+      x = y,
+          z
+      numbers = 1,
+                2
+      elements = items[0],
+                 0
+      dimensions = box.width,
+                   0
+      results = triple(y),
+                0
+      p [x, numbers, elements, dimensions, results]
+    RUBY
+    ids = variable_ids(trace)
+    assignments = resolve_assignments(trace)
+
+    x = last_rvalue(assignments, 'x')
+    assert_equal 'Compound', x['kind'], "`x = y,` / `z` is `x = [y, z]`, not a copy of `y`: got #{x.inspect}"
+    assert_includes x['data'], ids.fetch('y')
+    assert_empty x['data'] - ids.values_at('y', 'z'), "`x` reads only `y` and `z`: got #{x.inspect}"
+
+    { 'numbers' => [], 'elements' => ['items'], 'dimensions' => ['box'], 'results' => ['y'] }.each do |name, reads|
+      assert_equal({ 'kind' => 'Compound', 'data' => reads.map { |local| ids.fetch(local) } },
+                   last_rvalue(assignments, name), "`#{name}` continues after a trailing comma")
+    end
+  end
+
   # BindVariable introduces a name once per frame; every store to it is an
   # Assignment.
   def test_bind_variable_once_per_frame_and_an_assignment_per_store
