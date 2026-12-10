@@ -63,6 +63,16 @@ class StdoutCaptureTest < Minitest::Test
           end
         end
         puts 'kernel'
+        # Converted once, and written between the arguments as Ruby writes it.
+        class SelfPrinting
+          def to_s
+            $stdout.write 'inner-'
+            'outer'
+          end
+        end
+        puts 'kernel-a', SelfPrinting.new
+        $stdout.flush
+        raise 'syswrite return changed' unless $stdout.syswrite("syswrite\n") == 9
         $stdout.puts ['array-a', 'array-b']
         $stdout.print 'prefix:'
         raise 'write return changed' unless $stdout.write(OutputValue.new) == 7
@@ -82,7 +92,7 @@ class StdoutCaptureTest < Minitest::Test
       RUBY
       baseline, baseline_error, status = Utf8IO.capture3(RbConfig.ruby, program)
       assert status.success?, baseline_error
-      assert_equal "kernel\narray-a\narray-b\nprefix:coerced\nthread-a\nthread-b\n", baseline
+      assert_equal "kernel\nkernel-a\ninner-outer\nsyswrite\narray-a\narray-b\nprefix:coerced\nthread-a\nthread-b\n", baseline
       %w[pure native].each do |backend|
         gem = backend == 'pure' ? 'codetracer-pure-ruby-recorder' : 'codetracer-ruby-recorder'
         recorder = File.expand_path("../gems/#{gem}/bin/#{gem}", __dir__)

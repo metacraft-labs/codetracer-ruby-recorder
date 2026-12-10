@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: MIT
 
 require 'minitest/autorun'
+require 'json'
+require 'tmpdir'
+require 'rbconfig'
 require 'stringio'
 require_relative '../gems/codetracer-pure-ruby-recorder/lib/codetracer/kernel_patches'
 
@@ -246,5 +249,449 @@ class TestKernelPatches < Minitest::Test
 
   def emit_two_lines
     puts 'a', 'b'
+  end
+
+  # A Kernel output method converts each argument exactly once, as the
+  # unrecorded method does, so an argument whose conversion itself writes to
+  # stdout leaves the same bytes on stdout, and the recorded output Events
+  # concatenate to exactly those bytes.
+  class StdoutWritingValue
+    def to_s
+      $stdout.write('inner')
+      'outer'
+    end
+  end
+
+  # Standard output is descriptor 1, not whatever `$stdout` holds, so the
+  # output is captured there: descriptor 1 is pointed at a pipe for the
+  # block (`STDOUT.reopen`, which is `dup2`) and restored afterwards. A
+  # thread drains the pipe meanwhile, so a large output cannot fill it.
+  def at_descriptor_one(writer)
+    saved = STDOUT.dup
+    STDOUT.flush
+    STDOUT.reopen(writer)
+    begin
+      yield
+    ensure
+      STDOUT.flush
+      STDOUT.reopen(saved)
+      saved.close
+    end
+  end
+
+  def captured_stdout(&block)
+    reader, writer = IO.pipe
+    drain = Thread.new { reader.read }
+    begin
+      at_descriptor_one(writer, &block)
+    ensure
+      writer.close
+    end
+    drain.value
+  ensure
+    reader&.close
+  end
+
+  def test_kernel_puts_converts_each_argument_once
+    unrecorded = captured_stdout { puts StdoutWritingValue.new }
+    CodeTracer::KernelPatches.install(@tracer1)
+    recorded = captured_stdout { puts StdoutWritingValue.new }
+    CodeTracer::KernelPatches.uninstall(@tracer1)
+    assert_equal "innerouter\n", unrecorded
+    assert_equal unrecorded, recorded, 'recorded run printed different bytes'
+    assert_equal recorded, @tracer1.events.map { |e| e[:content] }.join,
+                 'output Events do not concatenate to the printed bytes'
+  end
+
+  def test_explicit_stdout_puts_converts_each_argument_once
+    unrecorded = captured_stdout { $stdout.puts StdoutWritingValue.new }
+    CodeTracer::KernelPatches.install(@tracer1)
+    recorded = captured_stdout { $stdout.puts StdoutWritingValue.new }
+    CodeTracer::KernelPatches.uninstall(@tracer1)
+    assert_equal unrecorded, recorded
+    assert_equal recorded, @tracer1.events.map { |e| e[:content] }.join
+  end
+
+  # The rest of this file holds the recorder's stdout invariants beyond the
+  # single-argument case above: a recorded run writes the bytes an
+  # unrecorded run writes, every user conversion runs once, and the output
+  # Events concatenate to those bytes, in order.
+
+  # Writes to stdout from its conversion, and counts how often it is
+  # converted.
+  class CountingWriter
+    attr_reader :conversions
+
+    def initialize(name)
+      @name = name
+      @conversions = 0
+    end
+
+    def to_s
+      @conversions += 1
+      $stdout.write("<#{@name}>")
+      @name
+    end
+
+    def inspect
+      @conversions += 1
+      $stdout.write("<#{@name}>")
+      "##{@name}"
+    end
+  end
+
+  # Responds to to_ary, which is how puts recognises a list.
+  class ListLike
+    def initialize(*items)
+      @items = items
+    end
+
+    def to_ary
+      @items
+    end
+  end
+
+  def recorded_contents(tracer = @tracer1)
+    tracer.events.map { |e| e[:content] }.join('')
+  end
+
+  # Runs +block+ (given the values from +make+) unrecorded and recorded,
+  # and checks the three invariants. Returns the recorded output.
+  def assert_recording_transparent(make, &block)
+    unrecorded_values = make.call
+    unrecorded = captured_stdout { block.call(*unrecorded_values) }
+    recorded_values = make.call
+    CodeTracer::KernelPatches.install(@tracer1)
+    begin
+      recorded = captured_stdout { block.call(*recorded_values) }
+    ensure
+      CodeTracer::KernelPatches.uninstall(@tracer1)
+    end
+    assert_equal unrecorded, recorded, 'recorded run printed different bytes'
+    unrecorded_values.zip(recorded_values).each do |plain, traced|
+      next unless plain.respond_to?(:conversions)
+
+      assert_equal plain.conversions, traced.conversions, 'a conversion ran a different number of times'
+    end
+    assert_equal recorded, recorded_contents, 'output Events do not concatenate to the printed bytes'
+    recorded
+  end
+
+  def test_multiple_arguments_keep_ruby_write_order
+    make = -> { [CountingWriter.new('a'), CountingWriter.new('b')] }
+    assert_equal "<a>a\n<b>b\n", assert_recording_transparent(make) { |a, b| puts a, b }
+    @tracer1.clear_events
+    assert_equal "x\n<b>b\n", assert_recording_transparent(make) { |_a, b| puts 'x', b }
+    @tracer1.clear_events
+    assert_equal '<a>a<b>b', assert_recording_transparent(make) { |a, b| print a, b }
+    @tracer1.clear_events
+    assert_equal "x<b>b", assert_recording_transparent(make) { |_a, b| print 'x', b }
+    @tracer1.clear_events
+    assert_equal "<a>#a\n<b>#b\n", assert_recording_transparent(make) { |a, b| p a, b }
+    @tracer1.clear_events
+    assert_equal "\"x\"\n<b>#b\n", assert_recording_transparent(make) { |_a, b| p 'x', b }
+  end
+
+  def test_one_event_per_call_without_nested_output
+    CodeTracer::KernelPatches.install(@tracer1)
+    captured_stdout do
+      puts 'a', 'b', ['c', ['d']]
+      print 'e', 'f'
+      p 'g', :h
+    end
+    CodeTracer::KernelPatches.uninstall(@tracer1)
+    assert_equal(["a\nb\nc\nd\n", 'ef', "\"g\"\n:h\n"], @tracer1.events.map { |e| e[:content] })
+  end
+
+  def test_puts_arrays_and_to_ary
+    make = -> { [CountingWriter.new('a')] }
+    assert_recording_transparent(make) { |a| puts [a, ['x', a]], ListLike.new('y', a) }
+    @tracer1.clear_events
+    recursive = ['r']
+    recursive << recursive
+    assert_equal "r\n[...]\n", assert_recording_transparent(-> { [] }) { puts recursive }
+    @tracer1.clear_events
+    assert_equal "\nend\n", assert_recording_transparent(-> { [] }) { puts; puts []; puts [[], []]; puts "end\n" }
+    assert_equal ["\n", "end\n"], @tracer1.events.map { |e| e[:content] }, 'an empty array writes nothing'
+  end
+
+  def test_print_separators_and_terminator
+    verbose = $VERBOSE
+    $VERBOSE = nil # assigning $, and $\ is deprecated
+    separator = $,
+    terminator = $\
+    $, = '-'
+    $\ = "!\n"
+    make = -> { [CountingWriter.new('a'), CountingWriter.new('b')] }
+    assert_equal "x-<b>b-c!\n", assert_recording_transparent(make) { |_a, b| print 'x', b, 'c' }
+    @tracer1.clear_events
+    assert_equal 'yz', assert_recording_transparent(-> { [] }) { $stdout.write('y', 'z') }
+  ensure
+    $, = separator
+    $\ = terminator
+    $VERBOSE = verbose
+  end
+
+  def test_p_returns_its_arguments_and_inspects_once
+    a = CountingWriter.new('a')
+    CodeTracer::KernelPatches.install(@tracer1)
+    results = nil
+    captured_stdout { results = [p, p(a), p(a, 'b')] }
+    CodeTracer::KernelPatches.uninstall(@tracer1)
+    assert_nil results[0]
+    assert_same a, results[1]
+    assert_equal [a, 'b'], results[2]
+    assert_equal 2, a.conversions
+  end
+
+  def test_conversion_error_writes_the_arguments_before_it
+    bad = Object.new
+    def bad.to_s = raise(ArgumentError, 'conversion-control')
+    make = -> { [] }
+    assert_recording_transparent(make) do
+      puts 'before', bad
+    rescue ArgumentError => e
+      assert_equal 'conversion-control', e.message
+    end
+  end
+
+  def test_syswrite_records_the_bytes_written
+    make = -> { [CountingWriter.new('a')] }
+    assert_equal '<a>a', assert_recording_transparent(make) { |a| assert_equal 1, $stdout.syswrite(a) }
+    assert_equal(['<a>', 'a'], @tracer1.events.map { |e| e[:content] })
+  end
+
+  # write_nonblock may write only part of its argument; the Event holds that
+  # part, and a write that writes nothing records nothing.
+  def test_write_nonblock_records_the_bytes_written
+    # Nothing drains the pipe here: it has to fill up.
+    reader, writer = IO.pipe
+    payload = 'x' * (4 * 1024 * 1024)
+    written = again = nil
+    CodeTracer::KernelPatches.install(@tracer1)
+    begin
+      at_descriptor_one(writer) do
+        written = $stdout.write_nonblock(payload)
+        again = $stdout.write_nonblock(payload, exception: false)
+        assert_raises(IO::WaitWritable) { $stdout.write_nonblock(payload) }
+      end
+    ensure
+      CodeTracer::KernelPatches.uninstall(@tracer1)
+    end
+    writer.close
+    printed = reader.read
+    reader.close
+    assert_operator written, :<, payload.bytesize, 'the pipe accepted the whole payload; the test needs a partial write'
+    assert_equal :wait_writable, again
+    assert_equal written, printed.bytesize
+    assert_equal([printed], @tracer1.events.map { |e| e[:content] })
+  end
+
+  # A tracer that is slow to record, so that without a lock held across a
+  # write and its Event another thread's write lands in between.
+  class SlowTracer < MockTracer
+    def record_event(path, lineno, content)
+      sleep 0.001
+      super
+    end
+  end
+
+  def test_concurrent_writes_record_events_in_write_order
+    tracer = SlowTracer.new
+    CodeTracer::KernelPatches.install(tracer)
+    printed = captured_stdout do
+      threads = 4.times.map do |t|
+        Thread.new do
+          10.times do |i|
+            case i % 3
+            when 0 then puts "puts #{t}.#{i}"
+            when 1 then $stdout.write("write #{t}.#{i}\n")
+            else $stdout.syswrite("syswrite #{t}.#{i}\n")
+            end
+          end
+        end
+      end
+      threads.each(&:join)
+    end
+    CodeTracer::KernelPatches.uninstall(tracer)
+    assert_equal 40, printed.lines.size
+    assert_equal printed, recorded_contents(tracer)
+  end
+
+  # A signal handler cannot take a lock; output from one is still written
+  # and recorded.
+  def test_output_from_a_signal_handler
+    skip 'no SIGUSR2 on this platform' unless Signal.list.key?('USR2')
+    CodeTracer::KernelPatches.install(@tracer1)
+    previous = nil
+    printed = captured_stdout do
+      previous = trap('USR2') { puts 'from trap'; $stdout.write("write from trap\n") }
+      Process.kill('USR2', Process.pid)
+      # Bounded, so that a handler that never runs fails the test below
+      # instead of hanging the suite.
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 5
+      sleep 0.01 until @tracer1.events.size >= 2 || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+    end
+    CodeTracer::KernelPatches.uninstall(@tracer1)
+    assert_equal "from trap\nwrite from trap\n", printed
+    assert_equal printed, recorded_contents
+  ensure
+    trap('USR2', previous || 'DEFAULT')
+  end
+
+  # The production recorder carries the same patches as this oracle.
+  def test_both_recorders_carry_the_same_kernel_patches
+    gems = File.expand_path('../gems', __dir__)
+    assert_equal File.read(File.join(gems, 'codetracer-pure-ruby-recorder/lib/codetracer/kernel_patches.rb')),
+                 File.read(File.join(gems, 'codetracer-ruby-recorder/lib/codetracer/kernel_patches.rb'))
+  end
+
+  # --- No user code under the recorder's lock --------------------------------
+
+  PURE_PATCHES = File.expand_path('../gems/codetracer-pure-ruby-recorder/lib/codetracer/kernel_patches', __dir__)
+
+  # Runs +body+ in a child Ruby whose descriptor 1 is a pipe, recorded when
+  # +record+ is true, and returns what it printed and the Events it recorded.
+  # A child that is still running after +deadline+ seconds is killed and
+  # fails the test: the defects these tests guard against hang.
+  def run_child(body, record:, deadline: 20)
+    Dir.mktmpdir('ct-kernel-patches-') do |dir|
+      events_path = File.join(dir, 'events.json')
+      errors_path = File.join(dir, 'stderr.txt')
+      script = <<~RUBY
+        require 'json'
+        require #{PURE_PATCHES.dump}
+        events = []
+        tracer = Object.new
+        tracer.define_singleton_method(:record_event) { |_path, _line, content| events << content }
+        CodeTracer::KernelPatches.install(tracer) if #{record}
+        #{body}
+        STDOUT.flush
+        CodeTracer::KernelPatches.reset
+        File.write(#{events_path.dump}, JSON.generate(events))
+      RUBY
+      reader, writer = IO.pipe
+      pid = Process.spawn(RbConfig.ruby, '-e', script, out: writer, err: errors_path)
+      writer.close
+      drain = Thread.new { reader.read }
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      until (status = Process.wait2(pid, Process::WNOHANG)&.last)
+        if Process.clock_gettime(Process::CLOCK_MONOTONIC) - started > deadline
+          Process.kill(:KILL, pid)
+          Process.wait(pid)
+          flunk "#{record ? 'recorded' : 'unrecorded'} run did not finish within #{deadline}s (hung)"
+        end
+        sleep 0.02
+      end
+      printed = drain.value
+      reader.close
+      assert status.success?, "#{record ? 'recorded' : 'unrecorded'} run failed: #{File.read(errors_path)}"
+      [printed, JSON.parse(File.read(events_path))]
+    end
+  end
+
+  def assert_child_transparent(body)
+    unrecorded, = run_child(body, record: false)
+    recorded, events = run_child(body, record: true)
+    assert_equal unrecorded, recorded, 'recorded run printed different bytes'
+    assert_equal recorded, events.join(''), 'output Events do not concatenate to the printed bytes'
+    recorded
+  end
+
+  # `$stdout` is a plain object whose `write` waits for another thread that
+  # prints. It is not on descriptor 1, so nothing of it is recorded, and its
+  # `write` must not run under a lock the other thread's `puts` also needs.
+  def test_custom_stdout_object_runs_outside_the_lock
+    body = <<~'RUBY'
+      # Kernel#puts, as the program's top level calls it: inside `write` a
+      # bare `puts` would be the receiver's own.
+      MAIN = self
+      relay = Object.new
+      relay.instance_variable_set(:@depth, 0)
+      def relay.write(*chunks)
+        if @depth.zero?
+          @depth += 1
+          Thread.new { MAIN.send(:puts, 'x') }.join
+          @depth -= 1
+        end
+        STDOUT.write(*chunks)
+      end
+      def relay.puts(*lines) = lines.each { |line| write("#{line}\n") }
+      $stdout = relay
+      puts 'a'
+      $stdout = STDOUT
+    RUBY
+    assert_equal "x\na\n", assert_child_transparent(body)
+  end
+
+  # The same on descriptor 1: an IO subclass whose own `write` waits for
+  # another thread's `puts`. Its `write` is user code; the recorder calls
+  # it outside its lock and records the writes it makes.
+  def test_stdout_io_subclass_write_runs_outside_the_lock
+    body = <<~'RUBY'
+      MAIN = self
+      class Relay < IO
+        def write(*chunks)
+          @depth ||= 0
+          if @depth.zero?
+            @depth += 1
+            Thread.new { MAIN.send(:puts, 'x') }.join
+            @depth -= 1
+          end
+          super
+        end
+      end
+      $stdout = Relay.for_fd(1, autoclose: false)
+      puts 'a'
+      print 'b', "\n"
+      $stdout.flush
+      $stdout = STDOUT
+    RUBY
+    # `print` writes each argument with its own `write`, so each waits for
+    # its own thread's line.
+    assert_equal "x\na\nx\nbx\n\n", assert_child_transparent(body)
+  end
+
+  # --- A low-level write of 0 bytes records nothing ---------------------------
+
+  # `syswrite` and `write_nonblock` record exactly the bytes they report
+  # written, so one that writes nothing records no Event. (A Kernel call
+  # still records one Event, even an empty one: `print ''`.)
+  def test_zero_byte_low_level_writes_record_nothing
+    CodeTracer::KernelPatches.install(@tracer1)
+    printed = captured_stdout do
+      assert_equal 0, $stdout.syswrite('')
+      assert_equal 0, $stdout.write_nonblock('')
+      assert_equal 2, $stdout.syswrite('ab')
+      print ''
+    end
+    CodeTracer::KernelPatches.uninstall(@tracer1)
+    assert_equal 'ab', printed
+    assert_equal(['ab', ''], @tracer1.events.map { |e| e[:content] })
+  end
+
+  # --- Output from another thread or fiber during a conversion ----------------
+
+  # Ruby writes `puts`'s first argument before it converts the second, so
+  # what the second's `to_s` prints from another thread or from a fiber
+  # comes after it.
+  class ElsewhereWriter
+    def initialize(how)
+      @how = how
+    end
+
+    def to_s
+      case @how
+      when :thread then Thread.new { $stdout.write 'T' }.join
+      when :fiber then Enumerator.new { |y| $stdout.write 'F'; y << 1 }.next
+      end
+      'b'
+    end
+  end
+
+  def test_output_from_another_thread_or_fiber_keeps_ruby_order
+    assert_equal "a\nTb\n", assert_recording_transparent(-> { [ElsewhereWriter.new(:thread)] }) { |v| puts 'a', v }
+    @tracer1.clear_events
+    assert_equal "a\nFb\n", assert_recording_transparent(-> { [ElsewhereWriter.new(:fiber)] }) { |v| puts 'a', v }
   end
 end
