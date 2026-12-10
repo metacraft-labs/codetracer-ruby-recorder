@@ -197,12 +197,28 @@ module CodeTracer
     # to `tp.binding` synthesises a new Binding wrapping the same
     # underlying frame), so `binding_obj.object_id` is not stable
     # across callbacks for the same frame.  Instead we key by the
-    # combination of (thread, path, method, call depth).  `caller(2)`
-    # skips the reconstructor frames and gives us the depth at the
-    # *caller* of the recorder, which is stable for a single frame's
-    # lifetime; the `__method__` component disambiguates same-depth
-    # frames in recursive or mutually-recursive call graphs that
-    # happen to share a path.
+    # combination of (thread, path, method, call depth, entry site).
+    # `caller(4)` skips the reconstructor frames and gives us the depth
+    # at the *caller* of the recorder, which is stable for a single
+    # frame's lifetime; the `__method__` component disambiguates
+    # same-depth frames in recursive or mutually-recursive call graphs
+    # that happen to share a path.
+    #
+    # The entry site is set only for a class or module body (no
+    # `__method__`, and `self` is the class or module being defined);
+    # other frames leave it nil.  It is the location of the `class` /
+    # `module` statement that entered the body, where the body's
+    # caller stays stopped while the body runs.  Class and module
+    # bodies need it because `__method__` is nil in all of them and
+    # they never fire `:return`, so `on_return` never drops their
+    # state: without it a second body at the same depth in the same
+    # file (another class, or the first one reopened) got the first
+    # body's key, diffed its first line against the first body's
+    # locals, and emitted BindVariable / Assignment events before
+    # anything was assigned.  Bodies entered from one line still share
+    # a key (a statement run again by a loop or by loading its file
+    # twice, or two `class` statements on one line): only the `:end`
+    # event marks where a body ends, and the recorder does not hook it.
     def frame_key_for(binding_obj, path)
       method_name = nil
       begin
@@ -220,7 +236,25 @@ module CodeTracer
               rescue StandardError
                 0
               end
-      [Thread.current.object_id, path, method_name, depth]
+      entry_site = nil
+      begin
+        # `Module ===` asks Module, so no method of the traced
+        # program's receiver runs.
+        if method_name.nil? && Module === binding_obj.receiver
+          # The frame after the user frame in the view `caller(4)`
+          # counts: the frame that entered it.  Not
+          # `caller_locations(5, 1)`: since Ruby 3.4 a rescue or ensure
+          # clause's own frame is left out of that view
+          # (https://bugs.ruby-lang.org/issues/20275) but still counted
+          # when skipping, so in such a clause offset 5 lands on the
+          # body itself and would split the body's state.
+          site = caller_locations(4, 2)&.[](1)
+          entry_site = site && [site.path, site.lineno]
+        end
+      rescue StandardError
+        entry_site = nil
+      end
+      [Thread.current.object_id, path, method_name, depth, entry_site]
     end
 
     def capture_locals(binding_obj)

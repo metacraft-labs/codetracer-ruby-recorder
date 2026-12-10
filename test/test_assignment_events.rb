@@ -380,6 +380,57 @@ class AssignmentEventsTest < Minitest::Test
     assert_equal 2, bind_variable_names(trace).count('value'), 'the class body and `show` each bind `value`'
   end
 
+  # [line, event, name] for every BindVariable and Assignment, in trace
+  # order. `line` is the line of the Step the event follows: the line the
+  # program had reached when the recorder emitted the event.
+  def bind_and_assignment_events(trace)
+    names = variable_ids(trace).invert
+    line = nil
+    trace.filter_map do |event|
+      line = event.dig('Step', 'line') if event.key?('Step')
+      if event.key?('BindVariable')
+        [line, 'BindVariable', names[event.dig('BindVariable', 'variable_id')]]
+      elsif event.key?('Assignment')
+        [line, 'Assignment', names[event.dig('Assignment', 'to')]]
+      end
+    end
+  end
+
+  # Class bodies never fire `:return`, so nothing drops a body's frame state
+  # when it ends. A second class body at the same depth -- another class, or
+  # the first one reopened -- is still a new frame: its first line binds and
+  # assigns nothing, and each local is bound and assigned at the line after
+  # its store, as in the first body. (Each body ends with a constant so that
+  # the store before it has a line to be recorded at.)
+  def test_a_second_class_body_at_the_same_depth_binds_nothing_at_its_first_line
+    trace = trace_program(<<~RUBY, name: 'second_class_body')
+      class First
+        first_value = 1
+        first_copy = first_value
+        FIRST = first_copy
+      end
+      class Second
+        second_value = 2
+        second_copy = second_value
+        SECOND = second_copy
+      end
+      class First
+        reopened_value = 3
+        reopened_copy = reopened_value
+        REOPENED = reopened_copy
+      end
+      puts First::FIRST + Second::SECOND + First::REOPENED
+    RUBY
+    assert_equal [
+      [3, 'BindVariable', 'first_value'], [3, 'Assignment', 'first_value'],
+      [4, 'BindVariable', 'first_copy'], [4, 'Assignment', 'first_copy'],
+      [8, 'BindVariable', 'second_value'], [8, 'Assignment', 'second_value'],
+      [9, 'BindVariable', 'second_copy'], [9, 'Assignment', 'second_copy'],
+      [13, 'BindVariable', 'reopened_value'], [13, 'Assignment', 'reopened_value'],
+      [14, 'BindVariable', 'reopened_copy'], [14, 'Assignment', 'reopened_copy']
+    ], bind_and_assignment_events(trace)
+  end
+
   # A store is a new value in the slot; a value whose `==` raises cannot be
   # compared and is a new value when its identity changed.
   def test_a_store_is_recorded_even_when_the_values_equality_raises
