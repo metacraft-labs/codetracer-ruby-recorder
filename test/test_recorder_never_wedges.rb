@@ -39,6 +39,10 @@
 #   and one whose key is a String containing a NUL byte — the two shapes above,
 #   reached through an entry point the traced program calls DIRECTLY rather
 #   than through the event hook.
+# * an `instance_variables` that writes to standard output — no exception at
+#   all: the user code the encoder runs re-enters the recorder through the
+#   Kernel patches' `record_event` while the event hook holds the tracer
+#   lock, and that lock is not recursive.
 #
 # **The rule this file states, and which the last two cases exist to honour:
 # every new entry point that touches a Ruby value needs a case here.** An entry
@@ -154,7 +158,10 @@ class RecorderNeverWedgesTest < Minitest::Test
   # `expect_locals` names locals whose values the recorder cannot read; the
   # assertion is that they are still PRESENT in the trace.  A recorder that
   # silently dropped them would look identical to one that never saw them.
-  def assert_records_without_wedging(source, name:, expect_locals: [])
+  #
+  # `expect_output` names text the traced program must have printed: proof
+  # that the user code a case depends on actually ran.
+  def assert_records_without_wedging(source, name:, expect_locals: [], expect_output: [])
     recording = record(source, name: name)
 
     refute recording.timed_out,
@@ -165,6 +172,9 @@ class RecorderNeverWedgesTest < Minitest::Test
                      "recorder exited with #{recording.status.inspect}\n#{recording.output}"
     assert_includes recording.output, COMPLETION_MARKER,
                     "the traced program did not run to completion\n#{recording.output}"
+    expect_output.each do |text|
+      assert_includes recording.output, text, "the traced program did not print #{text.inspect}"
+    end
 
     ct_files = Dir.glob(File.join(recording.out_dir, '*.ct'))
     refute_empty ct_files, "no .ct container was written\n#{recording.output}"
@@ -256,6 +266,39 @@ class RecorderNeverWedgesTest < Minitest::Test
       puts '#{COMPLETION_MARKER}'
     RUBY
     assert_records_without_wedging(source, name: 'object_ivars', expect_locals: ['o'])
+  end
+
+  # An object whose `instance_variables` writes to standard output.
+  #
+  # Nothing raises here. The encoder calls `instance_variables` while the
+  # event hook holds the tracer lock, and the `puts` inside it re-enters the
+  # recorder through the Kernel patches' `record_event`. That entry point must
+  # recognise it is already inside the hook and step aside: the lock is not
+  # recursive, so taking it again is a self-deadlock. The program's own
+  # output must still be written.
+  def test_inspection_that_writes_to_stdout_does_not_wedge
+    source = <<~RUBY
+      class ChattyIvars
+        def initialize
+          @x = 1
+        end
+
+        def instance_variables
+          puts 'INSPECTED'
+          super
+        end
+      end
+
+      def probe
+        o = ChattyIvars.new
+        o
+      end
+
+      probe
+      puts '#{COMPLETION_MARKER}'
+    RUBY
+    assert_records_without_wedging(source, name: 'chatty_ivars', expect_locals: ['o'],
+                                           expect_output: ['INSPECTED'])
   end
 
   # `to_s` succeeds but returns a String containing a NUL byte.
