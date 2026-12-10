@@ -448,6 +448,27 @@ class TraceTest < Minitest::Test
     trace.select { |ev| ev.key?('Function') }.map { |ev| ev['Function']['name'] }
   end
 
+  # Each step as [path_name, line, frame], where `frame` names the function
+  # whose call the step belongs to. A Call event opens a frame (its
+  # `function_id` indexes the Function events) and a Return event closes the
+  # innermost one, so a call missing from the trace shows up as its body's
+  # steps landing in the caller's frame.
+  def extract_step_frames(trace)
+    functions = extract_function_names(trace)
+    steps = extract_steps(trace)
+    open_frames = []
+    trace.each_with_object([]) do |ev, frames|
+      if ev.key?('Call')
+        open_frames.push(functions.fetch(ev['Call']['function_id']))
+      elsif ev.key?('Return')
+        open_frames.pop
+      elsif ev.key?('Step')
+        path, line = steps.fetch(frames.size)
+        frames << [path, line, open_frames.last]
+      end
+    end
+  end
+
   # Extract return values.
   def extract_returns(trace)
     trace.select { |ev| ev.key?('Return') }.map { |ev| strip_type_ids(ev['Return']['return_value']) }
@@ -870,6 +891,43 @@ class TraceTest < Minitest::Test
       assert function_names.include?('sum'),
              "expected `sum` to appear in native call stream; got #{function_names.inspect}"
     end
+  end
+
+  # A program's own method may share its name with the recorder's API:
+  # `CodeTracer::RubyRecorder#start`, `#stop`, `#record_event` and
+  # `#flush_trace`, `CodeTracerNativeRecorder#enable_tracing` and
+  # `#disable_tracing`. It is still one of the program's calls. The recorder
+  # recognises its own frames by their receiver and source path, not by the
+  # method's name; the native recorder once dropped the call and return of
+  # every method with one of those names, so `Engine#start` never reached the
+  # call stream and the lines of its body were recorded in the caller's frame.
+  #
+  # The oracle filters by path only, so it records these calls. The program's
+  # `Engine` receiver is recorded with its address (`#<Engine:0x...>`,
+  # different in every run), which `assert_trace_semantic_match` would compare
+  # too, so this compares the frame of every step instead: the native
+  # recording must place each step where the oracle does.
+  def test_native_records_user_methods_named_like_the_recorder_api
+    base = 'recorder_api_method_names'
+    pure_trace, pure_out = run_trace('gems/codetracer-pure-ruby-recorder/bin/codetracer-pure-ruby-recorder',
+                                     "#{base}.rb")
+    native_trace, native_out = run_trace('gems/codetracer-ruby-recorder/bin/codetracer-ruby-recorder', "#{base}.rb")
+    refute_nil native_trace, 'native recorder produced no trace output'
+
+    # Both runs reached the program's last line.
+    assert_equal "running\ntrue\nevent tick\n2\nfalse\nstopped\n", pure_out
+    assert_equal pure_out, native_out
+
+    oracle = extract_step_frames(pure_trace)
+    native = extract_step_frames(native_trace)
+    lines_in = ->(frames, function) { frames.filter_map { |_path, line, frame| line if frame == function } }
+    %w[start enable_tracing record_event flush_trace disable_tracing stop].each do |name|
+      function = "Engine##{name}"
+      refute_empty lines_in.call(oracle, function), "the oracle recorded no step in #{function}; revisit this test"
+      assert_equal lines_in.call(oracle, function), lines_in.call(native, function),
+                   "the native recording does not put the body of #{function} in its own frame"
+    end
+    assert_equal oracle, native, 'the native recording puts steps in other frames than the oracle'
   end
 
   # A gem's specification is Ruby that RubyGems evaluates when it activates the
