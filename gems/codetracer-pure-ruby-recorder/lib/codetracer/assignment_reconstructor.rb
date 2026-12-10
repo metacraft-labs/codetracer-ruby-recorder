@@ -26,9 +26,16 @@
 # The classifier is intentionally narrow — it only recognises shapes
 # the assignment-event tests exercise (`b = a`, `a = 10`, parameter
 # binding) plus a small set of common idioms (`result = foo()`,
-# `x = arr[0]`, `x = obj.field`).  Unknown RHS shapes default to
-# `RValue::Compound([])`, which the db-backend treats as the lowest
-# confidence Path A hop.
+# `x = arr[0]`, `x = obj.field`).  An RHS of any other shape is an
+# `RValue::Compound` of the locals whose names appear in it, and a
+# store its line does not classify at all is `RValue::Compound([])`,
+# which the db-backend treats as the lowest confidence Path A hop.
+#
+# The classifier reads one source line, the one the frame's previous
+# event fired on, and one line can be ambiguous: `x = y,` followed by
+# `z` is the Array `[y, z]`, while the same text as the first item of
+# a multi-line `[` list or `yield(` argument list is a copy of `y`.
+# Both are classified as a Compound (see `classify_rhs`).
 # ---------------------------------------------------------------------------
 
 module CodeTracer
