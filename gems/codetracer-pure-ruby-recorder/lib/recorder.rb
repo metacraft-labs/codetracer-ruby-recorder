@@ -260,6 +260,16 @@ class TraceRecord
     @codetracer_id = 0
     @debug = false
 
+    # `workdir` in `trace_metadata.json` is the working directory the program
+    # was launched in. It is read once, here, when the recorder is created
+    # (the CLI creates it before it loads the program), as the trace format's
+    # reference writer reads it when that writer is created
+    # (`AbstractTraceWriterData::new` in
+    # https://github.com/metacraft-labs/codetracer-trace-format/blob/stable/codetracer_trace_writer/src/abstract_trace_writer.rs;
+    # the field is described in docs/trace_json_spec.md there). By the time
+    # `serialize` runs, the program may have changed directory.
+    @workdir = Dir.pwd
+
     @step_count = 0
     @value_count = 0
 
@@ -411,7 +421,7 @@ class TraceRecord
     metadata_output = {
       program: program,
       args: ARGV,
-      workdir: Dir.pwd
+      workdir: @workdir
     }
     # pp output
 

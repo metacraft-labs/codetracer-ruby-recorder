@@ -13,7 +13,9 @@
 # * the recorder itself, kept in a local, is never recorded as a program
 #   value;
 # * `flush_trace` with no output directory falls back to
-#   `$CODETRACER_RUBY_RECORDER_OUT_DIR`, then the working directory.
+#   `$CODETRACER_RUBY_RECORDER_OUT_DIR`, then the working directory;
+# * the `workdir` `flush_trace` writes to `trace_metadata.json` is the
+#   directory the program was launched in, even after it changed directory.
 #
 # Each case runs a real Ruby script that loads the real library in a
 # subprocess, under a deadline, and reads the `trace.json` it writes.
@@ -210,5 +212,28 @@ class PureRecorderLibraryTest < Minitest::Test
     _stdout, stderr, status = run_script(body.call(nil), chdir: work_dir)
     assert status.success?, stderr
     assert_equal ["recorded\n"], located_writes(trace_in(work_dir)).map(&:last)
+  end
+
+  # `flush_trace` writes the same metadata as the CLI: `workdir` is the
+  # directory the program was launched in (the recorder is created there),
+  # not the one it changed to before the trace was flushed.
+  def test_flush_trace_records_the_launch_directory_as_workdir_after_a_directory_change
+    elsewhere = File.join(@root, 'elsewhere')
+    FileUtils.mkdir_p(elsewhere)
+
+    stdout, stderr, status = run_script(<<~RUBY)
+      recorder = CodeTracer::PureRubyRecorder.new(#{@trace_dir.inspect})
+      recorder.start
+      Dir.chdir(#{elsewhere.inspect})
+      puts Dir.pwd
+      recorder.stop
+      recorder.flush_trace
+    RUBY
+    assert status.success?, stderr
+    assert_equal File.realpath(elsewhere), File.realpath(stdout.chomp), 'control: the program did change directory'
+
+    metadata = JSON.parse(Utf8IO.read(File.join(@trace_dir, 'trace_metadata.json')))
+    assert_equal File.realpath(@root), File.realpath(metadata.fetch('workdir')),
+                 "workdir names the launch directory, not the program's new working directory"
   end
 end

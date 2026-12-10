@@ -12,7 +12,8 @@
 # * `--format` / `-f` in every spelling is refused with an explanation, and a
 #   missing program is a usage error;
 # * `trace_metadata.json` names the program, its arguments and the working
-#   directory, and `trace_paths.json` lists the recorded paths.
+#   directory it was launched in (not the one it ends in), and
+#   `trace_paths.json` lists the recorded paths.
 #
 # Every case runs the real recorder CLI on a real Ruby program in a
 # subprocess and reads back the files it writes. Nothing is mocked.
@@ -178,6 +179,25 @@ class PureRecorderCliTest < Minitest::Test
     assert_equal "x\n", stdout
     metadata = JSON.parse(Utf8IO.read(File.join(out_dir, 'trace_metadata.json')))
     assert_equal ['x', 'y'], metadata.fetch('args')
+  end
+
+  # The trace format's `workdir` is the working directory the program was
+  # launched in, which the format's reference writer reads when the
+  # recording starts. A program that changes directory does not move it:
+  # the trace is written after the program ran, from wherever it ended up.
+  def test_metadata_workdir_is_the_launch_directory_even_if_the_program_changes_directory
+    elsewhere = File.join(@root, 'elsewhere')
+    FileUtils.mkdir_p(elsewhere)
+    program = write_program('chdir.rb', "Dir.chdir(#{elsewhere.inspect})\nputs Dir.pwd\n")
+    out_dir = File.join(@root, 'out')
+
+    stdout, stderr, status = record('--out-dir', out_dir, program)
+    assert status.success?, stderr
+    assert_equal File.realpath(elsewhere), File.realpath(stdout.chomp), 'control: the program did change directory'
+
+    metadata = JSON.parse(Utf8IO.read(File.join(out_dir, 'trace_metadata.json')))
+    assert_equal File.realpath(@root), File.realpath(metadata.fetch('workdir')),
+                 "workdir names the launch directory, not the program's new working directory"
   end
 
   # An installed gem is library code, not the program: like the production
