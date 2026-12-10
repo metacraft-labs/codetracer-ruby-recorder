@@ -309,11 +309,15 @@ module CodeTracer
       # (https://docs.ruby-lang.org/en/3.4/syntax/assignment_rdoc.html#label-Implicit+Array+Assignment),
       # not a copy of `y`.  With the comma in place none of the
       # single-value shapes below matches, and the value falls through
-      # to a Compound of the locals this line reads.  The same text can
-      # also be an element of a multi-line literal (`a = [` / `c = y,` /
-      # `]`, a statement Ruby reports at the line of its first element),
-      # where `c` is a copy of `y`; one line cannot tell the two apart,
-      # and a Compound is true of both.
+      # to a Compound of the locals whose names appear on this line.
+      # The same text can also be an assignment nested in a multi-line
+      # list: the first element of `a = [` / `c = y,` / `]`, or the
+      # first argument of `yield(` / `c = y,` / `)`.  Ruby (3.3 and 3.4)
+      # fires such a statement's line event at `c = y,`, the line of
+      # its first instruction, so that line is the one classified, and
+      # there `c` is a copy of `y`.  One line cannot tell the two
+      # apart, and a Compound covers both, whatever the first element's
+      # shape.
 
       # Literal: integers, floats, strings, symbols, true/false/nil.
       if rhs.match?(/\A-?\d+(\.\d+)?\z/) ||
