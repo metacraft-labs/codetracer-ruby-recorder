@@ -112,8 +112,9 @@ module CodeTracer
       # value of an option such as `--out-dir` included.  Every argument after
       # the program name belongs to the traced program (README:
       # `<path to ruby file> [-- <program args>]`), which may take a `-f` or a
-      # `--format` of its own.  The scan stops where `order!` below stops: at
-      # the first argument that is neither an option nor an option's value,
+      # `--format` of its own.  The scan stops where `order!` below stops
+      # (https://docs.ruby-lang.org/en/3.3/optparse/tutorial_rdoc.html#label-Method+order-21):
+      # at the first argument that is neither an option nor an option's value,
       # or at `--`.  (OptionParser also accepts abbreviated long options such
       # as `--out DIR`; the scan does not expand them, so a format flag after
       # such a value is rejected by OptionParser as an invalid option.)
