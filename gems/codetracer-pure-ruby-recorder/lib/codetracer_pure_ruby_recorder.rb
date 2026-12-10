@@ -358,10 +358,9 @@ module CodeTracer
         # Emit BindVariable + Assignment events for each
         # parameter so the db-backend can resolve parameter-binding
         # hops as Path A (confidence 1.0) without re-deriving them
-        # from the call site.  The block-arg variant of TracePoint
-        # (event :b_call) reaches this same method via the shared
-        # tracepoint setup; both real methods and blocks have
-        # `tp.parameters` populated.
+        # from the call site.  Block parameters are bound the same
+        # way by `record_block_call` (TracePoint event `:b_call`),
+        # which records no Call.
         param_names = tp.parameters.map { |(_kind, name)| name&.to_s }.compact
         # Notify the reconstructor before draining events so the
         # `last_call_key` it stamps onto FunctionReturn shapes
