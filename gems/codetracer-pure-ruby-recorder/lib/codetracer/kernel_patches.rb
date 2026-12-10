@@ -144,14 +144,18 @@ module CodeTracer
           # unrecorded and unguarded, so a `$stdout` object that itself writes
           # to descriptor 1 still records that write through StdoutWrites.
           define_method(:p) do |*args|
-            return codetracer_original_p(*args) unless KernelPatches.stdout_receiver?($stdout)
+            # With no argument (`p`, `p(*[])`) `p` writes nothing and only
+            # returns nil: CRuby's `rb_f_p` writes once per argument
+            # (https://docs.ruby-lang.org/en/3.4/Kernel.html#method-i-p).
+            # Nothing reaches stdout, so nothing is recorded.
+            return codetracer_original_p(*args) if args.empty? || !KernelPatches.stdout_receiver?($stdout)
 
             loc = caller_locations(1, 1).first
-            content = if args.length == 1 && args.first.is_a?(Array)
-              args.first.map(&:inspect).join("\n") + "\n"
-            else
-              args.map(&:inspect).join("\n") + "\n"
-            end
+            # What `p` writes: each argument's `inspect`, then a newline. An
+            # Array argument is inspected whole (`p [1, 2]` writes "[1, 2]\n",
+            # `p []` writes "[]\n"); it is `puts` that writes an Array's
+            # elements on lines of their own.
+            content = args.map(&:inspect).join("\n") + "\n"
             @@tracers.each do |t|
               t.record_event(loc.path, loc.lineno, content)
             end
