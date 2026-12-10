@@ -38,7 +38,10 @@ class NativeLoaderErrorsTest < Minitest::Test
   SUBPROCESS_TIMEOUT = 60
 
   def setup
-    @root = Dir.mktmpdir('ct-native-loader-')
+    # The loader reports real paths (`require_relative` resolves symlinks),
+    # so the scratch root must be one too: macOS's temp dir sits behind the
+    # /var -> /private/var symlink.
+    @root = File.realpath(Dir.mktmpdir('ct-native-loader-'))
     @out_dir = File.join(@root, 'out')
     FileUtils.mkdir_p(@out_dir)
   end
