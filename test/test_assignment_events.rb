@@ -362,6 +362,37 @@ class AssignmentEventsTest < Minitest::Test
     assert_includes resolve_assignments(trace).map(&:first), '_'
   end
 
+  # The call binds a parameter; storing to it later in the same frame is an
+  # Assignment, not a second BindVariable.
+  def test_a_reassigned_parameter_is_bound_once_per_frame
+    trace = trace_program(<<~RUBY, name: 'reassigned_parameter')
+      def bump(count)
+        count = count + 1
+        count
+      end
+      puts bump(1)
+    RUBY
+    assert_equal 1, bind_variable_names(trace).count('count'),
+                 '`count = count + 1` must not bind `count` again in the frame of `bump`'
+    assert_equal(2, resolve_assignments(trace).count { |name, _| name == 'count' },
+                 'the parameter binding and the store are each an Assignment')
+  end
+
+  # Block parameters take the same path: each block call is one frame and
+  # binds `item` once, even though its body reassigns it.
+  def test_a_reassigned_block_parameter_is_bound_once_per_frame
+    trace = trace_program(<<~RUBY, name: 'reassigned_block_parameter')
+      [1, 2].each do |item|
+        item = item * 10
+        puts item
+      end
+    RUBY
+    assert_equal 2, bind_variable_names(trace).count('item'),
+                 'each of the two block frames binds `item` once, although its body reassigns it'
+    assert_equal(4, resolve_assignments(trace).count { |name, _| name == 'item' },
+                 'each frame records the parameter binding and the store as Assignments')
+  end
+
   # A class body and a method called from the same nesting level are
   # different frames: the method binds its local even though the class body
   # bound a local of the same name.

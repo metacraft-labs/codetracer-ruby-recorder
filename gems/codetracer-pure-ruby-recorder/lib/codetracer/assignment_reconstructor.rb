@@ -34,7 +34,8 @@
 module CodeTracer
   class AssignmentReconstructor
     # Tracks per-frame state needed to compute STORE diffs and gate
-    # one-shot BindVariable emission.
+    # one-shot BindVariable emission.  `bound_names` and `last_locals`
+    # are keyed by Symbol, as `binding.local_variables` returns them.
     #
     # `frame_key` is the `Thread.current.object_id ^ binding.object_id`
     # of the current frame; that's stable for the lifetime of the
@@ -160,8 +161,14 @@ module CodeTracer
       events = []
       parameter_names.each do |name|
         next if name.nil? || name.empty?
-        unless state.bound_names[name]
-          state.bound_names[name] = true
+        # `bound_names` is keyed by Symbol, the type `on_line` gets from
+        # `binding.local_variables`.  The recorder passes parameter names
+        # as Strings; keyed as given, a later store to the parameter in
+        # this frame (`count = count + 1`) would not find the name and
+        # would bind it a second time.
+        bound_key = name.to_sym
+        unless state.bound_names[bound_key]
+          state.bound_names[bound_key] = true
           events << [:BindVariable, name]
         end
         # Parameter binding is always a `RValue::Compound([])` from

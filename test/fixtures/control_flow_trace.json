@@ -2122,12 +2122,6 @@
     }
   },
   {
-    "BindVariable": {
-      "variable_id": 1,
-      "place": -1
-    }
-  },
-  {
     "Assignment": {
       "to": 1,
       "pass_by": "Value",
@@ -3581,12 +3575,6 @@
     "Step": {
       "path_id": 1,
       "line": 61
-    }
-  },
-  {
-    "BindVariable": {
-      "variable_id": 10,
-      "place": -1
     }
   },
   {
