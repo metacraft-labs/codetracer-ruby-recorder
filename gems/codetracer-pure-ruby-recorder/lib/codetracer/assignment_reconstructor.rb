@@ -56,13 +56,14 @@ module CodeTracer
       # callback fires many times per file and re-reading would be
       # expensive.
       @source_cache = {}
-      # The last call key the recorder observed (incremented every
-      # time the recorder emits a CallRecord).  Used to stamp
+      # The key of the last call the recorder reported through
+      # `note_call`, or -1 before the first.  Used to stamp
       # `RValue::FunctionReturn { call_key }` onto the assignment.
       @last_call_key = -1
     end
 
-    # Called by the recorder every time a CallRecord is emitted so
+    # Called by the recorder with the key of every call it records while
+    # tracing (not the `<top-level>` call, which it records before), so
     # `RValue::FunctionReturn` can reference it.
     def note_call(call_key)
       @last_call_key = call_key
@@ -344,10 +345,12 @@ module CodeTracer
       end
 
       # FunctionReturn: `foo(...)` or `obj.method(...)`.  The key is
-      # the last call recorded so far, which may be stale: when the
-      # producing call made recorded calls of its own it names the
-      # last of those, and when the producing call is not recorded (a
-      # block, a C method) it names an earlier call.
+      # that of the last call recorded, on any thread, before the store
+      # was observed, or -1 when no method call has been recorded yet.
+      # That is not always the producing call: for example, when the
+      # producing call made recorded calls of its own it names the last
+      # of those, and when the producing call is not recorded (a block,
+      # a C method) it names an earlier call.
       if rhs.match?(/[A-Za-z_][A-Za-z0-9_]*\s*\(.*\)\s*\z/)
         return RValueShape.function_return(@last_call_key)
       end
