@@ -222,7 +222,7 @@ class TestKernelPatches < Minitest::Test
       end
 
       assert_empty errors
-      assert_equal ["from-kernel\n", "from-io\n"], @tracer1.events.map { |event| event[:content] }
+      assert_equal(["from-kernel\n", "from-io\n"], @tracer1.events.map { |event| event[:content] })
       assert_equal "from-kernel\nfrom-io\n", File.read(path)
     end
   ensure
