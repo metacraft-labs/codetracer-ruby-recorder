@@ -142,6 +142,14 @@ module CodeTracer
       ENV['CODETRACER_RUBY_RECORDER_OUT_DIR'] = out_dir
       bundle_source_file(program, out_dir)
 
+      # Where the check after the run looks for the trace.  The native writer
+      # opened its container when the recorder was created above, so a
+      # relative `out_dir` is relative to the working directory as it is now,
+      # and the traced program may change that (`Dir.chdir`) before the check
+      # runs.  `absolute_path` rather than `expand_path`: the writer does not
+      # expand a leading `~` either.
+      trace_dir = File.absolute_path(out_dir)
+
       recorder.start
       begin
         # Set ARGV to contain the program arguments
@@ -171,9 +179,11 @@ module CodeTracer
       # load successfully but fail to capture events if built against a
       # different Ruby version (ABI mismatch).  CTFS-only: the recorder
       # writes a single *.ct file (no trace.json / trace.bin fallbacks).
-      trace_produced = Dir.glob(File.join(out_dir, '*.ct')).any?
+      # `base:` takes `trace_dir` literally: it now includes the working
+      # directory's name, which may contain glob characters such as `[`.
+      trace_produced = Dir.glob('*.ct', base: trace_dir).any?
       unless trace_produced
-        warn "codetracer-ruby-recorder: WARNING: no .ct trace file produced in #{out_dir}"
+        warn "codetracer-ruby-recorder: WARNING: no .ct trace file produced in #{trace_dir}"
         warn "  The native extension may need to be rebuilt for Ruby #{RUBY_VERSION}."
         warn "  Run: cd #{File.expand_path('..', __dir__)} && just build-extension"
         return 1
