@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 
 require 'minitest/autorun'
+require 'stringio'
 require 'json'
 require 'tmpdir'
 require 'rbconfig'
@@ -159,6 +160,95 @@ class TestKernelPatches < Minitest::Test
     assert_equal "detailed_print{key: \"value\", number: 123}", event_print[:content], "Content for print mismatch"
 
     CodeTracer::KernelPatches.uninstall(@tracer1)
+  end
+
+  # Installing is idempotent: a tracer registered twice still sees each
+  # write once, and one uninstall removes it.
+  def test_installing_the_same_tracer_twice_records_each_write_once
+    CodeTracer::KernelPatches.install(@tracer1)
+    CodeTracer::KernelPatches.install(@tracer1)
+
+    expected_line = __LINE__; p 'once'
+
+    assert_equal [{ path: __FILE__, lineno: expected_line, content: "\"once\"\n" }], @tracer1.events
+
+    CodeTracer::KernelPatches.uninstall(@tracer1)
+    @tracer1.clear_events
+    p 'after uninstall'
+    assert_empty @tracer1.events, 'one uninstall removes a tracer installed twice'
+  end
+
+  # "Any other arity is left to the original method, which raises the
+  # original ArgumentError": a wrong call writes and records nothing.
+  def test_syswrite_and_write_nonblock_keep_their_arity_errors
+    CodeTracer::KernelPatches.install(@tracer1)
+
+    assert_raises(ArgumentError) { STDOUT.syswrite('a', 'b') }
+    assert_raises(ArgumentError) { STDOUT.write_nonblock('a', 'b') }
+    assert_empty @tracer1.events
+
+    CodeTracer::KernelPatches.uninstall(@tracer1)
+  end
+
+  # A closed IO has no descriptor and is not standard output: `puts` to it
+  # raises Ruby's own IOError and records nothing.
+  def test_a_closed_stdout_object_records_nothing
+    CodeTracer::KernelPatches.install(@tracer1)
+    reader, writer = IO.pipe
+    writer.close
+    original_stdout = $stdout
+    begin
+      $stdout = writer
+      assert_raises(IOError) { puts 'never written' }
+    ensure
+      $stdout = original_stdout
+      reader.close
+    end
+
+    assert_empty @tracer1.events
+    CodeTracer::KernelPatches.uninstall(@tracer1)
+  end
+
+  # Kernel#p, #puts and #print write to `$stdout`; when that is not on
+  # descriptor 1 (a StringIO here) their output is not standard output and
+  # records nothing.
+  def test_kernel_writes_to_a_stdout_off_descriptor_one_record_nothing
+    CodeTracer::KernelPatches.install(@tracer1)
+    captured = StringIO.new
+    original_stdout = $stdout
+    begin
+      $stdout = captured
+      p 'inspected'
+      puts 'line'
+      print 'text'
+    ensure
+      $stdout = original_stdout
+    end
+
+    assert_equal %("inspected"\nline\ntext), captured.string, 'control: the writes reached the StringIO'
+    assert_empty @tracer1.events
+    CodeTracer::KernelPatches.uninstall(@tracer1)
+  end
+
+  # Uninstalling one tracer leaves the others recording exactly as before:
+  # the Kernel methods stay patched while any tracer remains.
+  def test_uninstalling_one_tracer_leaves_the_others_recording_unchanged
+    CodeTracer::KernelPatches.install(@tracer2)
+    emit_two_lines
+    recorded_alone = @tracer2.events
+    @tracer2.clear_events
+
+    CodeTracer::KernelPatches.install(@tracer1)
+    CodeTracer::KernelPatches.uninstall(@tracer1)
+    emit_two_lines
+
+    assert_equal recorded_alone, @tracer2.events
+    assert_empty @tracer1.events
+    CodeTracer::KernelPatches.uninstall(@tracer2)
+  end
+
+  def emit_two_lines
+    puts 'a', 'b'
   end
 
   # A Kernel output method converts each argument exactly once, as the
