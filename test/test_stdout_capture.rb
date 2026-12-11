@@ -258,6 +258,58 @@ class StdoutCaptureTest < Minitest::Test
     end
   end
 
+  # `Kernel#p` writes once per argument (CRuby `rb_f_p`,
+  # https://docs.ruby-lang.org/en/3.4/Kernel.html#method-i-p), so with no
+  # argument it writes nothing and only returns nil. The recorded stdout
+  # Events must be the bytes the program printed: none for a bare `p` (not a
+  # newline), and its own for the `p 1` after it.
+  def test_bare_kernel_p_writes_nothing_and_records_no_event
+    assert_recorded_stdout_events('bare-p', <<~'RUBY', ["1\n"])
+      result = p
+      raise "bare p returned #{result.inspect}" unless result.nil?
+      result = p(*[])
+      raise "p(*[]) returned #{result.inspect}" unless result.nil?
+      result = p 1
+      raise "p 1 returned #{result.inspect}" unless result == 1
+    RUBY
+  end
+
+  # `p` inspects an Array argument whole: `p [1, 2]` writes "[1, 2]\n" and
+  # `p []` writes "[]\n". (It is `puts` that writes an Array's elements on
+  # lines of their own.) The Event holds what `p` wrote.
+  def test_kernel_p_records_an_array_argument_as_it_writes_it
+    assert_recorded_stdout_events('array-p', <<~'RUBY', ["[1, 2]\n", "[]\n", "[[3], \"four\"]\n"])
+      raise 'p [1, 2] return changed' unless p([1, 2]) == [1, 2]
+      raise 'p [] return changed' unless p([]) == []
+      raise 'p nested return changed' unless p([[3], 'four']) == [[3], 'four']
+    RUBY
+  end
+
+  # Runs +source+ unrecorded, then under each recorder. The recorded run must
+  # print the same bytes, and its stdout Write Events, in order, must be
+  # exactly +events+, whose concatenation is what the unrecorded run printed.
+  # Both recorders are compared in one assertion, so that a failure shows the
+  # Events of each.
+  def assert_recorded_stdout_events(label, source, events)
+    Dir.mktmpdir("ct-stdout-#{label}-") do |root|
+      program = File.join(root, "#{label}.rb")
+      File.write(program, source)
+      baseline, baseline_error, status = Utf8IO.capture3(RbConfig.ruby, program)
+      assert status.success?, baseline_error
+      assert_equal events.join, baseline, 'the expected Events are the bytes an unrecorded run prints'
+      recorded = BACKENDS.to_h do |backend|
+        output_dir = File.join(root, backend)
+        stdout, stderr, result = Utf8IO.capture3(RbConfig.ruby, recorder_bin(backend), '--out-dir', output_dir, program)
+        assert result.success?, "#{backend}: #{stderr}"
+        assert_equal baseline, stdout, "#{backend}: original output"
+        [backend, recorded_stdout_writes(backend, output_dir)]
+      end
+      assert_equal BACKENDS.to_h { |backend| [backend, baseline] }, recorded.transform_values(&:join),
+                   'the stdout Events hold exactly the bytes the program wrote'
+      assert_equal BACKENDS.to_h { |backend| [backend, events] }, recorded, 'one Event per write that wrote bytes'
+    end
+  end
+
   # Run +command+ with stdout on a pipe nobody reads until the program reports
   # `FULL` on stderr; then drain stdout up to the program's final `end\n` line,
   # close it, and close stdin to let the program try writing to a closed pipe.
