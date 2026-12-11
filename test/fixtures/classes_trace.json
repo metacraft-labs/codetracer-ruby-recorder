@@ -870,7 +870,7 @@
       "from": {
         "kind": "FunctionReturn",
         "data": {
-          "call_key": 2
+          "call_key": 3
         }
       }
     }
