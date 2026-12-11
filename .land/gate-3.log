@@ -1,0 +1,2352 @@
+# Gate log 3, re-cut -- integrator for lander cloud-land-5, batch b-codetracer-ruby-recorder-1
+# Repository: metacraft-labs/codetracer-ruby-recorder
+# Landing branch base: agents @ dd718f986019f8fb9d1cae0ca22cd4c72ea633a8 (origin/agents, fetched before the re-cut at 20:08Z)
+# Integration branch: claude/land-codetracer-ruby-recorder-3-recut (new; cut from dd718f98; holds only this batch's
+#   five merges and this log)
+# Why a re-cut: the first cut, claude/land-codetracer-ruby-recorder-3 @ ea517ca7 (on the pinned agents@1a821c15,
+#   with its own .land/gate-3.log), sits on a base that agents has since moved past. The manager (cloud-mgr,
+#   2026-12-11) asked for a re-cut on dd718f98 with only this batch's own commits and a fresh gate, pushed as a
+#   new claude/* branch. The first cut's branch is kept as it is (not rewritten, not deleted).
+
+=== BATCH
+batch head (merge commit tested): 93dbf69718d138f3331ff927945bb7f7bd9b5bbb
+tested tree (git rev-parse HEAD^{tree}, before this log was added): 12e15aa1683ea33dbdd70b4e84b7fc7af2060609
+
+inputs, in order, each merged at its reviewed head with `git merge --no-ff --no-edit <sha>` (each branch's
+remote tip re-checked with git ls-remote before the re-cut: all five still equal the listed sha):
+  1. claude/functionreturn-rvalue-call-naming-3yrsna@b0b1dae7a3aff710a22260249c0eb4533d644430 -> 8660948c6a63f030e9f70e93ed53d73c333640c8  (exit 1, 0.07s: conflict, resolved)
+  2. claude/rubyrecorder-stop-tracing-fix-9vxrac@fff97838c65f2425b375c61f820cb97948f886c7     -> ce7be03678156527246cbf63dfd8f257dcc5c6f7  (exit 0, 0.13s: clean)
+  3. claude/relative-out-dir-chdir-trace-st8ka6@877110b958ea027fb35488c3c9d041bd23d9a14e      -> 57d86b6159a080255c5cf8555dfcc72111e85ea3  (exit 0, 0.12s: clean)
+  4. claude/codetracer-record-methods-bug-hmqw0q@15503655fc02d64897ec086ffdbf93aafea2b1d7     -> 0222f9b48b35a25df55869bd809e02b2a2b6e24b  (exit 0, 0.12s: clean)
+  5. claude/ruby-recorder-newline-fix-hqty6n@a775fdf0e70155b39001b6bc3243ba54f3854225         -> 93dbf69718d138f3331ff927945bb7f7bd9b5bbb  (exit 1, 0.02s: conflict, resolved)
+dropped: none
+
+=== THE NEW BASE (agents 1a821c15..dd718f98)
+Nine commits from one landing, dd718f98 "Land covbug-ct-ruby-pure-ruby-multiline-array-misclassified: classify
+a multi-line array as Compound, not a copy": ab99f30, de36fad, 13acc64, c802865, a91c530 (tests), ed90113 (the
+fix), e947ba4, 43b17b3 (docs). They change assignment_reconstructor.rb and five test files only. The Justfile,
+.github/workflows, flake.nix, flake.lock, repro.lock, repro.nim, .pre-commit-config.yaml, .rubocop.yml,
+AGENTS.md, Gemfile, Gemfile.lock and rust-toolchain.toml are unchanged (and identical in the re-cut's tested
+tree and the first cut's), so the gate definition, the dev shell and the sibling pins are the first cut's.
+Overlap with the batch (git cherry): ab99f30, de36fad, 13acc64 and c802865 are the same patches as 1316cac,
+7947543, c8b3fb4 and 038eb8a, which inputs 1 and 2 share. a91c530 is that landing's version of 13a88fc (also
+shared by inputs 1 and 2): the same tests, with require 'stringio' placed before 'json'. Inputs 3, 4 and 5
+have no commit in the new base.
+
+=== CONFLICT RESOLUTIONS (also recorded in the merge commit bodies)
+merge 1 (8660948c), input 1 onto agents@dd718f98:
+  test/test_assignment_events.rb, 4 conflict hunks.
+    agents: c802865 added the RValue-shape tests; ed90113 added
+    test_a_value_continued_after_a_trailing_comma_is_compound.
+    input 1: 038eb8a added the same RValue-shape tests; d5e206e moved the call-name lookup of
+    test_function_return_names_the_call_that_produced_the_value into a recorded_calls helper and added
+    test_function_return_names_each_call_not_the_call_depth.
+    Kept both sides' additions: input 1's helper, its use and its new test (hunks 1-3) and agents'
+    trailing-comma test (hunk 4). Each kept test is byte-identical to its source. The file differs from
+    input 1's only by agents' test (+41 lines) and from agents' only by input 1's three changes (+34/-2).
+  test/test_kernel_patches.rb, auto-merged, one line removed by hand.
+    a91c530 (agents) and 13a88fc (input 1) add the same tests and each requires 'stringio' (a91c530 before
+    'json', input 1 after 'rbconfig'). The auto-merge kept both lines, so the file required 'stringio' twice,
+    which RuboCop 1.77.0 (the Gemfile.lock version) reports as Lint/DuplicateRequire (checked: `rubocop
+    --only Lint/DuplicateRequire` on that version of the file reports 1 offense, exit 1). Removed input 1's
+    copy: the file equals agents' version and differs from input 1's only in where that require sits.
+  Auto-merged, checked by hand: assignment_reconstructor.rb (input 1 rewrites two comments, note_call and
+  the FunctionReturn rule; agents' fix and docs change other regions).
+merge 2 (ce7be036), merge 3 (57d86b61), merge 4 (0222f9b4): clean.
+  In the first cut merge 2 conflicted on the order of the requires in test/test_kernel_patches.rb;
+  agents@dd718f98 already has input 2's order, so it merged cleanly. Checked:
+  test/test_pure_recorder_library.rb equals input 2's version, and codetracer_pure_ruby_recorder.rb equals
+  the first cut's checked merge (input 1's call key and input 2's @active guard, separate regions).
+merge 5 (93dbf697), input 5 onto inputs 1-4: the same conflict, and the same resolution, as the first cut's
+  merge 5 (479ebd9e); agents@dd718f98 did not change either kernel_patches.rb since 1a821c15.
+  gems/codetracer-pure-ruby-recorder/lib/codetracer/kernel_patches.rb and
+  gems/codetracer-ruby-recorder/lib/codetracer/kernel_patches.rb, the define_method(:p) body:
+    input 5 branched from b741d954 and changed b741d954's p patch to record nothing for a bare p / p(*[]) and
+    to inspect an Array argument whole. agents@1a821c15 had already replaced that body with
+    KernelPatches.kernel_output(:p, ...), which does both (its commit message says "record no Event for a bare
+    p"; it already gave test/fixtures/more_types_trace.json the content input 5 gives it).
+    Kept agents' body in both copies (byte-identical to each other). Input 5's body would reintroduce the
+    double conversion (inspect for the Event, then again inside the original p) and the unlocked write/Event
+    pair that 1a821c15 removed. Input 5's two new tests in test/test_stdout_capture.rb
+    (test_bare_kernel_p_writes_nothing_and_records_no_event,
+    test_kernel_p_records_an_array_argument_as_it_writes_it) merged cleanly, are kept, and run in step 04.
+  The four files this merge touches are byte-identical to the first cut's merge 5.
+Net: the re-cut's tested tree differs from the first cut's (c12c86bc) in exactly three files:
+  assignment_reconstructor.rb (exactly agents' 1a821c15..dd718f98 change), test/test_assignment_events.rb
+  (agents' trailing-comma test, +41) and test/test_kernel_patches.rb (where require 'stringio' sits).
+
+=== ADDED FILES (F2)
+The pre-commit hooks (check-added-large-files --maxkb=1024, ban-added-ct-recordings) act only on files
+STAGED AS ADDED. Step 06 stages the merge result: a scratch worktree at the merge commit whose HEAD is
+soft-reset to the base (git reset --soft dd718f98...), so the index holds the batch's whole tree and every
+path the batch adds or changes is staged; the hooks then run (pre-commit run, the binary
+.git/hooks/pre-commit execs) on those staged paths. The scratch worktree is removed afterwards.
+
+=== TESTED TREE
+git rev-parse HEAD^{tree} at 93dbf69718d138f3331ff927945bb7f7bd9b5bbb, recorded before this log was added: 12e15aa1683ea33dbdd70b4e84b7fc7af2060609
+
+=== ENVIRONMENT
+- Same method as the first cut. Every gate step ran as the unprivileged user `gate` (uid 30033, landing
+  convention (a)), which owns the worktrees and the sibling checkouts, each step in a clean login shell
+  (runuser -u gate -- env -i ... bash -lc) under timeout, with only the proxy / CA-bundle variables added
+  (no tokens). Steps ran one at a time.
+- The container was restarted between the first cut and the re-cut (uptime 332 s at 20:09Z). That stopped
+  the hand-started Nix daemon and changed the local proxy port. The daemon was restarted as root with the new
+  proxy environment, and the gate user's proxy variables were pointed at the new port; nothing else changed.
+- Tested tree: a fresh worktree /home/user/recut-wt on the re-cut branch (no test/tmp/ and no target/ at the
+  start, as the header of the merged run shows). Base comparison: a fresh worktree /home/user/base2-wt at
+  dd718f98. The dev shell is evaluated from each tree under test (flake.nix devShells.default at the
+  flake.lock pins, identical in both trees and in the first cut; the lock's github: inputs fetched as
+  git+https at the same revisions, --no-write-lock-file; flake.lock unchanged).
+- Toolchain (step 00; the same as the first cut): ruby 3.4.8, Bundler 2.4.19, cargo/rustc 1.88.0 (rustfmt 1.8.0;
+  rust-toolchain.toml via fenix), just 1.43.1, nim 2.2.4, nimble 0.20.1, capnp 1.2.0, zstd 1.5.7, nixfmt 1.2.0,
+  prek 0.2.17, clang 21.1.7, pre-commit 4.0.1 (the binary the installed .git/hooks/pre-commit runs; step 06).
+- Shared with the first cut, outside the worktrees: the gems bundle install placed in the gate user's home,
+  the cargo registry cache, the nimble packages and the Nix store. ct-print is rebuilt by step 02 and shared
+  by the merged and the base runs.
+- No apt-get packages were installed.
+- Siblings beside the repo, plain git clone at the flake.lock / repro.lock pins (the same as the first cut):
+  ../codetracer-trace-format @ 2f01e602e70f69a04675293f3fa0d5bad9f196a1
+  ../codetracer-trace-format-nim @ df5d2d021c5273b422e9757c18cf465101369961
+  ../nim-stew @ dc32244eb18e35c20145330a179de38d64867c49
+  ../nim-results @ 84b23a838da9edb158c54e80590841f6b6fd3201
+
+=== GATE SUMMARY -- merged tree, HEAD 93dbf69718d138f3331ff927945bb7f7bd9b5bbb, tree 12e15aa1683ea33dbdd70b4e84b7fc7af2060609
+step | command | exit | duration | result
+00  | (environment capture: dev-shell tool versions; not a check)               | 0 |  23s | info
+01  | bundle install                         (ci.yml test/linux)                | 0 |  11s | PASS
+02  | build ct-print (nimble install; nim c)  (ci.yml test/linux)                | 0 |  16s | PASS
+03  | just build-extension  (= just build; ci.yml 'Build extension')           | 0 | 102s | PASS
+04  | just test  (ci.yml 'Run tests'; AGENTS.md)                                | 0 | 135s | PASS
+      cargo-test: 2 binaries, 2+2 passed, 0 ignored; test/gem_installation.rb: 2 runs, 8 assertions,
+      0 failures, 0 errors, 0 skips; full Ruby suite (every test/test_*.rb): 183 runs, 2559 assertions,
+      0 failures, 0 errors, 0 skips (the first cut's 182 plus agents' trailing-comma test; input 5's two
+      stdout tests and input 1's per-call FunctionReturn test among them); verify-cli-convention: all checks
+      passed; verify-no-private-spec-references: OK; tests/test_build_extension_target_dir.sh and
+      tests/test_recipe_reads_project_files_from_its_root.sh ran inside `just test`, which exited 0
+05  | just lint                                                                  | 1 |  12s | FAIL (pre-existing)
+      lint-rust (cargo fmt --check): PASS. lint-ruby (bundle exec rubocop): FAIL, 131 files inspected,
+      5 offenses, all Lint/UselessAssignment, all in gitignored scratch programs the test suite wrote in
+      step 04: test/tmp/assignment_events/{class_body_then_method,literals,raising_equality,rebinding}.rb.
+      Identical at base (B05). `just` stopped there; the remaining recipes of `just lint` ran as 05c-05e.
+05c | just lint-nix  (nixfmt --check)                                           | 0 |   7s | PASS
+05d | just verify-cli-convention                                                | 0 |   8s | PASS
+05e | just verify-no-private-spec-references                                    | 0 |   8s | PASS
+06  | pre-commit hooks on the batch's staged changes (see ADDED FILES)          | 0 |   8s | PASS
+      16 staged paths, 4 of them added: test/programs/recorder_api_method_names.rb, test/test_native_cli.rb,
+      test/test_native_span_api.rb, test/test_native_value_encoding.rb. check-added-large-files
+      (--maxkb=1024): Passed. ban-added-ct-recordings: its filter (files: \.ct($|/)) matched none of the
+      4 added paths, so pre-commit printed "(no files to check) Skipped": no .ct recording is added (0 added
+      paths match). Not a skipped check.
+07  | nix build .#codetracer-ruby-recorder        (ci.yml nix-build)             | 0 | 112s | PASS
+08  | nix build .#codetracer-pure-ruby-recorder   (ci.yml nix-build)             | 0 |   8s | PASS
+09  | just test-dev-shell                                                       | 0 |  21s | PASS
+10  | just test-lint-nix                                                        | 0 |   8s | PASS
+11  | just bench heavy_work reports/benchmark_report.svg  (ci.yml benchmark)     | 0 |  29s | PASS
+      report: heavy_work, Ruby 61 ms; native CTFS 670 ms, 418,192 B; pure JSON ok, 18,796 ms, 219,666,877 B
+12  | nix build .#checks.x86_64-linux.pre-commit-check  (flake checks; hook 'lint' = just lint)
+                                                                                 | 1 |  12s | FAIL (pre-existing)
+      in the Nix sandbox: "Lint....Failed ... Executable `just` not found" -- identical at base (B12).
+
+STEP COUNT: 15 gate steps defined for this platform (01, 02, 03, 04, 05, 05c, 05d, 05e, 06, 07, 08, 09, 10,
+11, 12); 15 ran; 0 skipped. 13 PASS, 2 FAIL, both PRE-EXISTING (identical at agents@dd718f98). Step 00 is an
+environment capture and is not counted. No test skipped (0 skips in every Minitest run, 0 ignored in cargo),
+none for root or non-root reasons; the gate ran as non-root throughout.
+
+=== BASE COMPARISON
+(base tip dd718f986019f8fb9d1cae0ca22cd4c72ea633a8, fresh worktree /home/user/base2-wt; each failing step is
+re-run after the same preceding steps, so it sees the same kind of checkout: B01 bundle install exit 0 12s,
+B03 just build-extension exit 0 82s, B04 just test exit 0 137s (cargo 2+2 passed; gem_installation 2 runs
+0 failures 0 skips; Ruby suite 156 runs, 2287 assertions, 0 failures, 0 errors, 0 skips))
+05 just lint (lint-ruby) | merged: FAIL | base: FAIL | PRE-EXISTING (convention b: identical at base).
+   B05 `just lint` exit 1 in 12s: lint-ruby reports the same 5 offenses as step 05 (same files, lines,
+   columns, cop and messages, compared line by line; the base inspects 124 files and the merged tree 131,
+   the difference being the files the batch adds) and `just` stops at the same recipe (lint-ruby, Justfile
+   line 111). The scratch programs come from the assignment-event tests, which agents@dd718f98 now carries
+   itself (c802865, the same patch as the batch's 038eb8a). Diagnosis D1 (exit 0, 12s; not a gate step): on
+   a fresh checkout of the merge commit (no test/tmp) `just lint-ruby` inspects 75 files and finds no
+   offenses; with step 04's test/tmp/assignment_events copied in it inspects 92 files and reports the same
+   5 offenses. The tracked tree is lint-clean; the red comes from `just lint` running in a checkout where
+   `just test` has run, because .rubocop.yml's AllCops Exclude does not cover the gitignored test/tmp/
+   (follow-up FU-1). In the first cut, on agents@1a821c15, this step was caused by the merge: that base did
+   not yet carry those tests.
+12 flake checks.x86_64-linux.pre-commit-check | merged: FAIL | base: FAIL | PRE-EXISTING: identical test and
+   failure at base (B12 exit 1, 10s): hook `lint` fails with "Executable `just` not found" inside the Nix
+   sandbox (the hook's entry is `just lint`, language system, and the check derivation puts no `just` on
+   PATH); the failure lines are identical once store hashes are masked. No CI workflow runs this check
+   (follow-up FU-2).
+Both outputs, in full, are in the FULL OUTPUT sections below (merged: STEP 05 and STEP 12; base: STEP B05 and
+STEP B12; diagnosis: STEP D1).
+
+=== CI MATRIX (F1): every leg the repository's workflows define
+(.github/workflows/{ci,ci-reprobuild,launcher-integration,launcher-recorder-e2e,publish}.yml)
+
+ci.yml / test "Build and test (linux)"   [self-hosted, linux, x64], flavor nix
+    RUN (emulated here, fresh worktree): the same dev shell (flake.nix devShells.default, flake.lock pins) and the
+    same steps in the same order: bundle install (step 01), Build ct-print binary (step 02),
+    just build-extension (step 03), just test (step 04).
+ci.yml / test "Build and test (macos)"   [self-hosted, aarch64-darwin], flavor nix
+    NOT RUN: no macOS/aarch64-darwin host in this Linux x86_64 container.
+ci.yml / test "Build and test (windows)" [self-hosted, Windows, X64, dev-env-ready], flavor windows-diy
+    NOT RUN: no Windows host (env.ps1 / MSYS2 toolchain) in this container.
+ci.yml / benchmark                        [self-hosted, nixos]
+    RUN (step 11: just bench heavy_work reports/benchmark_report.svg), with two parts not run:
+    - "Fetch benchmark fixtures" (git lfs pull of test/benchmarks/fixtures/**, 210 MB): NOT RUN.
+      run_benchmarks.rb only checks that the fixture file exists (its strict comparison is
+      disabled, "TODO: Re-enable strict comparison"), so the committed LFS pointer serves; pulling
+      would replace a tracked file in the tested worktree with its LFS content.
+    - "Post or update PR comment": NOT RUN (posts to a pull request; not a check).
+ci.yml / nix-build "Verify nix flake packages build" [self-hosted, linux, x64]
+    RUN (steps 07 and 08: nix build .#codetracer-ruby-recorder, nix build .#codetracer-pure-ruby-recorder;
+    flake.lock github: inputs fetched as git+https at the same revisions, --no-write-lock-file).
+ci-reprobuild.yml / reprobuild, 5 legs: linux-x64, linux-arm64, macos-arm64, windows-x64, windows-arm64
+    NOT RUN (all five): they run `repro build` / `repro test` with the Reprobuild engine that
+    metacraft-labs/metacraft-github-actions/setup-dev-env (env-flavor: reprobuild) provisions at the
+    fleet pin; no `repro` is available in this container, and arm64/macOS/Windows hosts are absent.
+    Their "just build (cross-check)" and "just test (cross-check)" steps are the commands run here
+    as steps 03 and 04 on linux-x64. (The workflow's own comment, dated 2026-09, records no green leg on
+    any platform since 2026-07-06.)
+launcher-integration.yml / rubygems-bundling "rubygems bundling smoke-test" [self-hosted, linux, x64]
+    NOT RUN: it builds the launcher from metacraft-labs/codetracer-launcher@dev (nim + zig) and its
+    bundled gem, then checks `ct --version` (packaging-only per its own header). codetracer-launcher is a
+    private repository outside this session's GitHub scope (metacraft-labs/codetracer-ruby-recorder only)
+    and is not attached; the first cut's `git ls-remote` of it was refused, and it was not retried.
+launcher-recorder-e2e.yml / e2e "ruby" (reusable metacraft-labs/codetracer/.github/workflows/launcher-recorder-e2e.yml@dev)
+    NOT RUN: needs the codetracer repository's reusable workflow, the desktop core and the launcher
+    built beside this repo, and a per-commit workspace lock from metacraft-manifests for the commit
+    under test; the workflow's own header says it has never executed in CI.
+publish.yml / publish                      [self-hosted, linux, x64]
+    NOT RUN: release workflow (tags v* / workflow_dispatch) that publishes gems to rubygems.org; not a gate.
+
+Trigger note: ci.yml, launcher-integration.yml and launcher-recorder-e2e.yml use
+`pull_request: branches-ignore: [agents]`, and ci-reprobuild.yml runs only for main/dev/stable, so none of
+these workflows runs on a pull request into `agents`; the legs above are listed because the gate is the
+repository's declared set of checks, not what GitHub would schedule for this branch.
+
+=== NOT RUN, BY NAME (in addition to the CI legs marked NOT RUN above)
+- Justfile format, format-rust, format-ruby, format-nix: they rewrite files (rubocop -A, cargo fmt, nixfmt);
+  their check forms ran (lint-rust in step 05, lint-ruby in step 05 and D1, lint-nix in 05c and step 10).
+- Justfile build-package/verify-package rubygems (build-gem/verify-gem): release packaging, in no workflow
+  (publish.yml runs scripts/publish_gems.rb: rake builds and gem push); both gems are built with `gem build`
+  and installed by test/gem_installation.rb (step 04).
+- Justfile demo-request-panel-ruby, record-request-panel-fixture, bump-version: demo / fixture generators /
+  version bump, not checks.
+- `nix flake check` as a command: its only check (checks.<system>.pre-commit-check) was built for this
+  platform as step 12; the other three systems in flake.nix (aarch64-linux, x86_64-darwin, aarch64-darwin)
+  cannot be built here.
+- Pre-push hooks: .pre-commit-config.yaml defines none (no default_install_hook_types, no pre-push stage);
+  the only installed hook is pre-commit (step 06 runs it).
+
+=== MANAGER ANSWERS (cloud-mgr, 2026-12-11) TO THE FIRST CUT'S OPEN QUESTIONS, AND FOLLOW-UPS
+1-2. `just lint` red from test/tmp: recorded as follow-up FU-1, not fixed here. The assignment-event tests
+     (038eb8a in inputs 1 and 2; its copy c802865 is on agents@dd718f98) write scratch programs into the
+     gitignored test/tmp/assignment_events/, and .rubocop.yml's AllCops Exclude does not cover test/tmp/, so
+     `just lint` fails in any checkout where `just test` has already run. The follow-up: the tests should write
+     their scratch programs outside the repository (or remove them), or .rubocop.yml should exclude test/tmp/.
+     Step 05 counts as a failure of this integration only if it is not identical at base: see BASE COMPARISON
+     (the base run) and diagnosis D1 (the clean-checkout run).
+3.   flake checks.x86_64-linux.pre-commit-check (hook `lint` = `just lint`; no `just` in the Nix sandbox):
+     pre-existing if identical at base (see BASE COMPARISON); fixing or dropping it is follow-up FU-2.
+4.   Merge 5's resolution (agents' `p` implementation, input 5's tests) is recorded above, with the reasoning,
+     for the lander and input 5's reviewer; the lander confirms it at landing. Merge 1's resolution in this
+     re-cut (both sides' tests kept; the duplicate require 'stringio' removed) is recorded above for the same
+     confirmation.
+5.   Re-cut on dd718f98 with only this batch's own commits, fresh gate, new claude/* branch with a -recut
+     suffix: this branch and this log. The first cut's branch claude/land-codetracer-ruby-recorder-3 @ ea517ca7
+     is kept unchanged.
+
+################################################################################################
+=== FULL OUTPUT: MERGED TREE (93dbf69718d138f3331ff927945bb7f7bd9b5bbb), steps 00-12 in the order they ran
+=== GATE (re-cut, merged tree) started 2026-12-11T20:15:40Z
+git rev-parse HEAD at start: 93dbf69718d138f3331ff927945bb7f7bd9b5bbb   (branch claude/land-codetracer-ruby-recorder-3-recut, worktree /home/user/recut-wt)
+git rev-parse HEAD^{tree}:   12e15aa1683ea33dbdd70b4e84b7fc7af2060609
+git status --porcelain (must be empty): []
+fresh checkout: test/tmp present: no; target/ present: no
+host: Linux 6.18.44-fc-v1523 x86_64, 4 vCPU, 15 GB RAM; gate user: uid=30033(gate) gid=30033(gate) groups=30033(gate)
+siblings (beside the repo, at the flake.lock / repro.lock pins):
+  ../codetracer-trace-format @ 2f01e602e70f69a04675293f3fa0d5bad9f196a1
+  ../codetracer-trace-format-nim @ df5d2d021c5273b422e9757c18cf465101369961
+  ../nim-stew @ dc32244eb18e35c20145330a179de38d64867c49
+  ../nim-results @ 84b23a838da9edb158c54e80590841f6b6fd3201
+dev shell: nix develop --profile /home/gate/devshell/profile <flake.lock github: inputs overridden to git+https at the same revs> --no-write-lock-file /home/user/recut-wt
+  overrides: --override-input codetracer-trace-format git+https://github.com/metacraft-labs/codetracer-trace-format?rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1 --override-input codetracer-trace-format-nim git+https://github.com/metacraft-labs/codetracer-trace-format-nim?rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1 --override-input fenix git+https://github.com/nix-community/fenix?rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1 --override-input fenix/rust-analyzer-src git+https://github.com/rust-lang/rust-analyzer?rev=75436532df916b370552652b4df601273e518025&shallow=1 --override-input nim-results git+https://github.com/metacraft-labs/nim-results?rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1 --override-input nim-stew git+https://github.com/metacraft-labs/nim-stew?rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1 --override-input nixpkgs git+https://github.com/NixOS/nixpkgs?rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1 --override-input pre-commit-hooks git+https://github.com/cachix/git-hooks.nix?rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1 --override-input pre-commit-hooks/flake-compat git+https://github.com/edolstra/flake-compat?rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1 --override-input pre-commit-hooks/gitignore git+https://github.com/hercules-ci/gitignore.nix?rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1 --override-input pre-commit-hooks/nixpkgs git+https://github.com/NixOS/nixpkgs?rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1
+
+=== STEP 00 env: dev-shell toolchain versions
+workdir: /home/user/recut-wt   HEAD: 93dbf69718d138f3331ff927945bb7f7bd9b5bbb   tree: 12e15aa1683ea33dbdd70b4e84b7fc7af2060609
+started: 2026-12-11T20:15:40Z   user: gate (uid 30033), login shell (bash -lc)   env: dev
+$ timeout 600 for t in ruby bundle cargo rustc rustfmt just nim nimble capnp zstd nixfmt prek clang pkg-config; do printf "%-10s %s\n" $t "$(command -v $t)"; done; ruby --version; bundle --version; cargo --version; rustc --version; rustfmt --version; nim --version | head -1; nimble --version | head -1; just --version; capnp --version; nixfmt --version; prek --version
+warning: not writing modified lock file of flake 'git+file:///home/user/recut-wt':
+• Updated input 'codetracer-trace-format':
+    'github:metacraft-labs/codetracer-trace-format/2f01e602e70f69a04675293f3fa0d5bad9f196a1?narHash=sha256-r%2BO8Jdc%2BFksNGVAGqVrE9oHIPiabW%2BWN1YNRUxtzZOY%3D' (2026-11-15)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format?ref=refs/heads/stable&rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1' (2026-11-15)
+• Updated input 'codetracer-trace-format-nim':
+    'github:metacraft-labs/codetracer-trace-format-nim/df5d2d021c5273b422e9757c18cf465101369961?narHash=sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc%3D' (2026-11-22)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format-nim?ref=refs/heads/dev&rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1' (2026-11-22)
+• Updated input 'fenix':
+    'github:nix-community/fenix/411d129fad840043f724f98719706be39aa7de9c?narHash=sha256-82koJGbd4Z2fkoKRahRrSQY/lHjrXuMvsyUC65%2BcphU%3D' (2025-08-06)
+  → 'git+https://github.com/nix-community/fenix?ref=refs/heads/main&rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1' (2025-08-06)
+• Updated input 'fenix/rust-analyzer-src':
+    'github:rust-lang/rust-analyzer/75436532df916b370552652b4df601273e518025?narHash=sha256-a%2BhFq6zFCDhGrW7yK9le4Do80dbQIaYS0ijpOY53i7A%3D' (2025-08-05)
+  → 'git+https://github.com/rust-lang/rust-analyzer?ref=refs/heads/master&rev=75436532df916b370552652b4df601273e518025&shallow=1' (2025-08-05)
+• Updated input 'nim-results':
+    'github:metacraft-labs/nim-results/84b23a838da9edb158c54e80590841f6b6fd3201?narHash=sha256-e4YB9yp4Od4BX/yiHS7p0yELitgExVnZcBwjWw0EZSo%3D' (2026-11-25)
+  → 'git+https://github.com/metacraft-labs/nim-results?ref=refs/heads/master&rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1' (2026-11-25)
+• Updated input 'nim-stew':
+    'github:metacraft-labs/nim-stew/dc32244eb18e35c20145330a179de38d64867c49?narHash=sha256-jU7Kf5o6O5kTpI%2BH%2BBBXoU1pZPlQqIknUTLzZFKHViw%3D' (2026-11-16)
+  → 'git+https://github.com/metacraft-labs/nim-stew?ref=refs/heads/master&rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1' (2026-11-16)
+• Updated input 'nixpkgs':
+    'github:NixOS/nixpkgs/687f05a9184cad4eaf905c48b63649e3a86f5433?narHash=sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg%3D' (2026-05-18)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1' (2026-05-18)
+• Updated input 'pre-commit-hooks':
+    'github:cachix/git-hooks.nix/16ec914f6fb6f599ce988427d9d94efddf25fe6d?narHash=sha256-wibppH3g/E2lxU43ZQHC5yA/7kIKLGxVEnsnVK1BtRg%3D' (2025-06-24)
+  → 'git+https://github.com/cachix/git-hooks.nix?ref=refs/heads/master&rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1' (2025-06-24)
+• Updated input 'pre-commit-hooks/flake-compat':
+    'github:edolstra/flake-compat/0f9255e01c2351cc7d116c072cb317785dd33b33?narHash=sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U%3D' (2023-10-04)
+  → 'git+https://github.com/edolstra/flake-compat?ref=refs/heads/master&rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1' (2023-10-04)
+• Updated input 'pre-commit-hooks/gitignore':
+    'github:hercules-ci/gitignore.nix/637db329424fd7e46cf4185293b9cc8c88c95394?narHash=sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs%3D' (2024-02-28)
+  → 'git+https://github.com/hercules-ci/gitignore.nix?ref=refs/heads/master&rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1' (2024-02-28)
+• Updated input 'pre-commit-hooks/nixpkgs':
+    'github:NixOS/nixpkgs/a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc?narHash=sha256-8AKquNnnSaJRXZxc5YmF/WfmxiHX6MMZZasRP6RRQkE%3D' (2024-11-05)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1' (2024-11-05)
+ruby       /nix/store/h56b0qfn3swybf035vrixfvgis4gsnsi-ruby-3.4.8-with-packages/bin/ruby
+bundle     /nix/store/h56b0qfn3swybf035vrixfvgis4gsnsi-ruby-3.4.8-with-packages/bin/bundle
+cargo      /nix/store/dazz85kp1f10abq1faip5axq4pppdym3-rust-1.88.0/bin/cargo
+rustc      /nix/store/dazz85kp1f10abq1faip5axq4pppdym3-rust-1.88.0/bin/rustc
+rustfmt    /nix/store/dazz85kp1f10abq1faip5axq4pppdym3-rust-1.88.0/bin/rustfmt
+just       /nix/store/0azm9ys6vznh4ivbf02ch3g9aly7rsvv-just-1.43.1/bin/just
+nim        /nix/store/dwjxgffsrj2zk3myyv917wkzl5i05d79-x86_64-unknown-linux-gnu-nim-wrapper-2.2.4/bin/nim
+nimble     /nix/store/gxr0y4swpy3d5pirrpij8hrmbwkmvmis-nimble-0.20.1/bin/nimble
+capnp      /nix/store/s53z13nlbagyy5iya3p90r2dsb22i8zi-capnproto-1.2.0/bin/capnp
+zstd       /nix/store/qap9s0ndw3bc2x54r44wbvr7m1kz69k5-zstd-1.5.7-bin/bin/zstd
+nixfmt     /nix/store/vqkqfd9klnmvwkig1zwjcvvy7vlqyda5-nixfmt-1.2.0/bin/nixfmt
+prek       /nix/store/68sp1y7i1qk4s284kc95wss6rjvhid6c-prek-0.2.17/bin/prek
+clang      /nix/store/snsqw9v764wfyk77s7b516wayvz4nvk1-clang-wrapper-21.1.7/bin/clang
+pkg-config /nix/store/qhr81gkafwyczvwk173ymahhwrilfv5i-pkg-config-wrapper-0.29.2/bin/pkg-config
+ruby 3.4.8 (2025-12-17 revision 995b59f666) +PRISM [x86_64-linux]
+Bundler version 2.4.19
+cargo 1.88.0 (873a06493 2025-05-10)
+rustc 1.88.0 (6b00bc388 2025-06-23)
+rustfmt 1.8.0-stable (6b00bc3880 2025-06-23)
+Nim Compiler Version 2.2.4 [Linux: amd64]
+nimble v0.20.1 compiled at 1980-01-01 00:00:00
+just 1.43.1
+Cap'n Proto version 1.2.0
+nixfmt 1.2.0
+prek 0.2.17
+--- STEP 00 env: dev-shell toolchain versions: exit=0 duration=23s HEAD=93dbf69718d138f3331ff927945bb7f7bd9b5bbb finished=2026-12-11T20:16:03Z
+
+=== STEP 01 ci.yml test(linux) 'Install Ruby dependencies': bundle install
+workdir: /home/user/recut-wt   HEAD: 93dbf69718d138f3331ff927945bb7f7bd9b5bbb   tree: 12e15aa1683ea33dbdd70b4e84b7fc7af2060609
+started: 2026-12-11T20:16:03Z   user: gate (uid 30033), login shell (bash -lc)   env: dev
+$ timeout 900 bundle install
+warning: not writing modified lock file of flake 'git+file:///home/user/recut-wt':
+• Updated input 'codetracer-trace-format':
+    'github:metacraft-labs/codetracer-trace-format/2f01e602e70f69a04675293f3fa0d5bad9f196a1?narHash=sha256-r%2BO8Jdc%2BFksNGVAGqVrE9oHIPiabW%2BWN1YNRUxtzZOY%3D' (2026-11-15)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format?ref=refs/heads/stable&rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1' (2026-11-15)
+• Updated input 'codetracer-trace-format-nim':
+    'github:metacraft-labs/codetracer-trace-format-nim/df5d2d021c5273b422e9757c18cf465101369961?narHash=sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc%3D' (2026-11-22)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format-nim?ref=refs/heads/dev&rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1' (2026-11-22)
+• Updated input 'fenix':
+    'github:nix-community/fenix/411d129fad840043f724f98719706be39aa7de9c?narHash=sha256-82koJGbd4Z2fkoKRahRrSQY/lHjrXuMvsyUC65%2BcphU%3D' (2025-08-06)
+  → 'git+https://github.com/nix-community/fenix?ref=refs/heads/main&rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1' (2025-08-06)
+• Updated input 'fenix/rust-analyzer-src':
+    'github:rust-lang/rust-analyzer/75436532df916b370552652b4df601273e518025?narHash=sha256-a%2BhFq6zFCDhGrW7yK9le4Do80dbQIaYS0ijpOY53i7A%3D' (2025-08-05)
+  → 'git+https://github.com/rust-lang/rust-analyzer?ref=refs/heads/master&rev=75436532df916b370552652b4df601273e518025&shallow=1' (2025-08-05)
+• Updated input 'nim-results':
+    'github:metacraft-labs/nim-results/84b23a838da9edb158c54e80590841f6b6fd3201?narHash=sha256-e4YB9yp4Od4BX/yiHS7p0yELitgExVnZcBwjWw0EZSo%3D' (2026-11-25)
+  → 'git+https://github.com/metacraft-labs/nim-results?ref=refs/heads/master&rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1' (2026-11-25)
+• Updated input 'nim-stew':
+    'github:metacraft-labs/nim-stew/dc32244eb18e35c20145330a179de38d64867c49?narHash=sha256-jU7Kf5o6O5kTpI%2BH%2BBBXoU1pZPlQqIknUTLzZFKHViw%3D' (2026-11-16)
+  → 'git+https://github.com/metacraft-labs/nim-stew?ref=refs/heads/master&rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1' (2026-11-16)
+• Updated input 'nixpkgs':
+    'github:NixOS/nixpkgs/687f05a9184cad4eaf905c48b63649e3a86f5433?narHash=sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg%3D' (2026-05-18)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1' (2026-05-18)
+• Updated input 'pre-commit-hooks':
+    'github:cachix/git-hooks.nix/16ec914f6fb6f599ce988427d9d94efddf25fe6d?narHash=sha256-wibppH3g/E2lxU43ZQHC5yA/7kIKLGxVEnsnVK1BtRg%3D' (2025-06-24)
+  → 'git+https://github.com/cachix/git-hooks.nix?ref=refs/heads/master&rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1' (2025-06-24)
+• Updated input 'pre-commit-hooks/flake-compat':
+    'github:edolstra/flake-compat/0f9255e01c2351cc7d116c072cb317785dd33b33?narHash=sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U%3D' (2023-10-04)
+  → 'git+https://github.com/edolstra/flake-compat?ref=refs/heads/master&rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1' (2023-10-04)
+• Updated input 'pre-commit-hooks/gitignore':
+    'github:hercules-ci/gitignore.nix/637db329424fd7e46cf4185293b9cc8c88c95394?narHash=sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs%3D' (2024-02-28)
+  → 'git+https://github.com/hercules-ci/gitignore.nix?ref=refs/heads/master&rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1' (2024-02-28)
+• Updated input 'pre-commit-hooks/nixpkgs':
+    'github:NixOS/nixpkgs/a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc?narHash=sha256-8AKquNnnSaJRXZxc5YmF/WfmxiHX6MMZZasRP6RRQkE%3D' (2024-11-05)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1' (2024-11-05)
+Bundle complete! 4 Gemfile dependencies, 20 gems now installed.
+Use `bundle info [gemname]` to see where a bundled gem is installed.
+--- STEP 01 ci.yml test(linux) 'Install Ruby dependencies': bundle install: exit=0 duration=11s HEAD=93dbf69718d138f3331ff927945bb7f7bd9b5bbb finished=2026-12-11T20:16:14Z
+
+=== STEP 02 ci.yml test(linux) 'Build ct-print binary'
+workdir: /home/user/recut-wt   HEAD: 93dbf69718d138f3331ff927945bb7f7bd9b5bbb   tree: 12e15aa1683ea33dbdd70b4e84b7fc7af2060609
+started: 2026-12-11T20:16:14Z   user: gate (uid 30033), login shell (bash -lc)   env: dev
+$ timeout 1800 set -euo pipefail
+cd "$PWD/../codetracer-trace-format-nim"
+nimble install -y stew results
+nim_args=()
+if command -v pkg-config >/dev/null 2>&1 && pkg-config --exists libzstd; then
+  zstd_cflags="$(pkg-config --cflags libzstd)"
+  zstd_libs="$(pkg-config --libs libzstd)"
+  [ -n "$zstd_cflags" ] && nim_args+=(--passC:"$zstd_cflags")
+  [ -n "$zstd_libs" ] && nim_args+=(--passL:"$zstd_libs")
+fi
+nim c -d:release -p:src "${nim_args[@]}" -o:ct-print src/codetracer_ct_print.nim
+ls -la ct-print
+warning: not writing modified lock file of flake 'git+file:///home/user/recut-wt':
+• Updated input 'codetracer-trace-format':
+    'github:metacraft-labs/codetracer-trace-format/2f01e602e70f69a04675293f3fa0d5bad9f196a1?narHash=sha256-r%2BO8Jdc%2BFksNGVAGqVrE9oHIPiabW%2BWN1YNRUxtzZOY%3D' (2026-11-15)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format?ref=refs/heads/stable&rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1' (2026-11-15)
+• Updated input 'codetracer-trace-format-nim':
+    'github:metacraft-labs/codetracer-trace-format-nim/df5d2d021c5273b422e9757c18cf465101369961?narHash=sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc%3D' (2026-11-22)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format-nim?ref=refs/heads/dev&rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1' (2026-11-22)
+• Updated input 'fenix':
+    'github:nix-community/fenix/411d129fad840043f724f98719706be39aa7de9c?narHash=sha256-82koJGbd4Z2fkoKRahRrSQY/lHjrXuMvsyUC65%2BcphU%3D' (2025-08-06)
+  → 'git+https://github.com/nix-community/fenix?ref=refs/heads/main&rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1' (2025-08-06)
+• Updated input 'fenix/rust-analyzer-src':
+    'github:rust-lang/rust-analyzer/75436532df916b370552652b4df601273e518025?narHash=sha256-a%2BhFq6zFCDhGrW7yK9le4Do80dbQIaYS0ijpOY53i7A%3D' (2025-08-05)
+  → 'git+https://github.com/rust-lang/rust-analyzer?ref=refs/heads/master&rev=75436532df916b370552652b4df601273e518025&shallow=1' (2025-08-05)
+• Updated input 'nim-results':
+    'github:metacraft-labs/nim-results/84b23a838da9edb158c54e80590841f6b6fd3201?narHash=sha256-e4YB9yp4Od4BX/yiHS7p0yELitgExVnZcBwjWw0EZSo%3D' (2026-11-25)
+  → 'git+https://github.com/metacraft-labs/nim-results?ref=refs/heads/master&rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1' (2026-11-25)
+• Updated input 'nim-stew':
+    'github:metacraft-labs/nim-stew/dc32244eb18e35c20145330a179de38d64867c49?narHash=sha256-jU7Kf5o6O5kTpI%2BH%2BBBXoU1pZPlQqIknUTLzZFKHViw%3D' (2026-11-16)
+  → 'git+https://github.com/metacraft-labs/nim-stew?ref=refs/heads/master&rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1' (2026-11-16)
+• Updated input 'nixpkgs':
+    'github:NixOS/nixpkgs/687f05a9184cad4eaf905c48b63649e3a86f5433?narHash=sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg%3D' (2026-05-18)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1' (2026-05-18)
+• Updated input 'pre-commit-hooks':
+    'github:cachix/git-hooks.nix/16ec914f6fb6f599ce988427d9d94efddf25fe6d?narHash=sha256-wibppH3g/E2lxU43ZQHC5yA/7kIKLGxVEnsnVK1BtRg%3D' (2025-06-24)
+  → 'git+https://github.com/cachix/git-hooks.nix?ref=refs/heads/master&rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1' (2025-06-24)
+• Updated input 'pre-commit-hooks/flake-compat':
+    'github:edolstra/flake-compat/0f9255e01c2351cc7d116c072cb317785dd33b33?narHash=sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U%3D' (2023-10-04)
+  → 'git+https://github.com/edolstra/flake-compat?ref=refs/heads/master&rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1' (2023-10-04)
+• Updated input 'pre-commit-hooks/gitignore':
+    'github:hercules-ci/gitignore.nix/637db329424fd7e46cf4185293b9cc8c88c95394?narHash=sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs%3D' (2024-02-28)
+  → 'git+https://github.com/hercules-ci/gitignore.nix?ref=refs/heads/master&rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1' (2024-02-28)
+• Updated input 'pre-commit-hooks/nixpkgs':
+    'github:NixOS/nixpkgs/a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc?narHash=sha256-8AKquNnnSaJRXZxc5YmF/WfmxiHX6MMZZasRP6RRQkE%3D' (2024-11-05)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1' (2024-11-05)
+    Warning Error getting official releases from github
+Hint: used config file '/nix/store/dwjxgffsrj2zk3myyv917wkzl5i05d79-x86_64-unknown-linux-gnu-nim-wrapper-2.2.4/etc/nim/nim.cfg' [Conf]
+Hint: used config file '/nix/store/dwjxgffsrj2zk3myyv917wkzl5i05d79-x86_64-unknown-linux-gnu-nim-wrapper-2.2.4/etc/nim/config.nims' [Conf]
+Hint: used config file '/home/user/codetracer-trace-format-nim/nim.cfg' [Conf]
+Hint: used config file '/home/user/codetracer-trace-format-nim/config.nims' [Conf]
+......................................................................................................................................
+/home/user/codetracer-trace-format-nim/src/codetracer_ctfs/live_page.nim(1178, 6) Hint: 'clearUsed' is declared but not used [XDeclaredButNotUsed]
+/home/user/codetracer-trace-format-nim/src/codetracer_ctfs/live_page.nim(65, 13) Warning: imported and not used: 'widestrs' [UnusedImport]
+..............
+/home/user/codetracer-trace-format-nim/src/codetracer_trace_writer/meta_dat.nim(1012, 6) Hint: 'appendU16LE' is declared but not used [XDeclaredButNotUsed]
+/home/user/codetracer-trace-format-nim/src/codetracer_trace_writer/meta_dat.nim(1016, 6) Hint: 'appendU32LE' is declared but not used [XDeclaredButNotUsed]
+/home/user/codetracer-trace-format-nim/src/codetracer_trace_writer/meta_dat.nim(1022, 6) Hint: 'appendVarintStr' is declared but not used [XDeclaredButNotUsed]
+.......
+/home/user/codetracer-trace-format-nim/src/codetracer_trace_writer/record_chunk.nim(25, 27) Warning: imported and not used: 'types' [UnusedImport]
+....
+/home/user/codetracer-trace-format-nim/src/codetracer_trace_writer/cbor.nim(91, 3) Hint: 'CborKey0' is declared but not used [XDeclaredButNotUsed]
+/home/user/codetracer-trace-format-nim/src/codetracer_trace_writer/value_stream.nim(452, 9) Hint: 'vid' is declared but not used [XDeclaredButNotUsed]
+/home/user/codetracer-trace-format-nim/src/codetracer_trace_writer/value_stream.nim(453, 9) Hint: 'place' is declared but not used [XDeclaredButNotUsed]
+/home/user/codetracer-trace-format-nim/src/codetracer_trace_writer/value_stream.nim(462, 9) Hint: 'place' is declared but not used [XDeclaredButNotUsed]
+/home/user/codetracer-trace-format-nim/src/codetracer_trace_writer/value_stream.nim(480, 9) Hint: 'place' is declared but not used [XDeclaredButNotUsed]
+/home/user/codetracer-trace-format-nim/src/codetracer_trace_writer/value_stream.nim(481, 9) Hint: 'index' is declared but not used [XDeclaredButNotUsed]
+/home/user/codetracer-trace-format-nim/src/codetracer_trace_writer/value_stream.nim(482, 9) Hint: 'itemPlace' is declared but not used [XDeclaredButNotUsed]
+/home/user/codetracer-trace-format-nim/src/codetracer_trace_writer/value_stream.nim(487, 9) Hint: 'id' is declared but not used [XDeclaredButNotUsed]
+..............
+/home/user/codetracer-trace-format-nim/src/codetracer_ctfs/cow_btree.nim(86, 3) Hint: 'HeaderTotal' is declared but not used [XDeclaredButNotUsed]
+.......
+/home/user/codetracer-trace-format-nim/src/codetracer_ct_print.nim(64, 6) Hint: 'dataToJsonValue' is declared but not used [XDeclaredButNotUsed]
+/home/user/codetracer-trace-format-nim/src/codetracer_ct_print.nim(26, 43) Warning: imported and not used: 'base64' [UnusedImport]
+Hint:  [Link]
+Hint: mm: orc; threads: on; opt: speed; options: -d:release
+116357 lines; 3.639s; 273.949MiB peakmem; proj: /home/user/codetracer-trace-format-nim/src/codetracer_ct_print.nim; out: /home/user/codetracer-trace-format-nim/ct-print [SuccessX]
+-rwxr-xr-x 1 gate gate 1399800 Dec 11 20:16 ct-print
+--- STEP 02 ci.yml test(linux) 'Build ct-print binary': exit=0 duration=16s HEAD=93dbf69718d138f3331ff927945bb7f7bd9b5bbb finished=2026-12-11T20:16:30Z
+
+=== STEP 03 build: just build-extension (= just build; ci.yml 'Build extension')
+workdir: /home/user/recut-wt   HEAD: 93dbf69718d138f3331ff927945bb7f7bd9b5bbb   tree: 12e15aa1683ea33dbdd70b4e84b7fc7af2060609
+started: 2026-12-11T20:16:30Z   user: gate (uid 30033), login shell (bash -lc)   env: dev
+$ timeout 2700 just build-extension
+warning: not writing modified lock file of flake 'git+file:///home/user/recut-wt':
+• Updated input 'codetracer-trace-format':
+    'github:metacraft-labs/codetracer-trace-format/2f01e602e70f69a04675293f3fa0d5bad9f196a1?narHash=sha256-r%2BO8Jdc%2BFksNGVAGqVrE9oHIPiabW%2BWN1YNRUxtzZOY%3D' (2026-11-15)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format?ref=refs/heads/stable&rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1' (2026-11-15)
+• Updated input 'codetracer-trace-format-nim':
+    'github:metacraft-labs/codetracer-trace-format-nim/df5d2d021c5273b422e9757c18cf465101369961?narHash=sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc%3D' (2026-11-22)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format-nim?ref=refs/heads/dev&rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1' (2026-11-22)
+• Updated input 'fenix':
+    'github:nix-community/fenix/411d129fad840043f724f98719706be39aa7de9c?narHash=sha256-82koJGbd4Z2fkoKRahRrSQY/lHjrXuMvsyUC65%2BcphU%3D' (2025-08-06)
+  → 'git+https://github.com/nix-community/fenix?ref=refs/heads/main&rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1' (2025-08-06)
+• Updated input 'fenix/rust-analyzer-src':
+    'github:rust-lang/rust-analyzer/75436532df916b370552652b4df601273e518025?narHash=sha256-a%2BhFq6zFCDhGrW7yK9le4Do80dbQIaYS0ijpOY53i7A%3D' (2025-08-05)
+  → 'git+https://github.com/rust-lang/rust-analyzer?ref=refs/heads/master&rev=75436532df916b370552652b4df601273e518025&shallow=1' (2025-08-05)
+• Updated input 'nim-results':
+    'github:metacraft-labs/nim-results/84b23a838da9edb158c54e80590841f6b6fd3201?narHash=sha256-e4YB9yp4Od4BX/yiHS7p0yELitgExVnZcBwjWw0EZSo%3D' (2026-11-25)
+  → 'git+https://github.com/metacraft-labs/nim-results?ref=refs/heads/master&rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1' (2026-11-25)
+• Updated input 'nim-stew':
+    'github:metacraft-labs/nim-stew/dc32244eb18e35c20145330a179de38d64867c49?narHash=sha256-jU7Kf5o6O5kTpI%2BH%2BBBXoU1pZPlQqIknUTLzZFKHViw%3D' (2026-11-16)
+  → 'git+https://github.com/metacraft-labs/nim-stew?ref=refs/heads/master&rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1' (2026-11-16)
+• Updated input 'nixpkgs':
+    'github:NixOS/nixpkgs/687f05a9184cad4eaf905c48b63649e3a86f5433?narHash=sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg%3D' (2026-05-18)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1' (2026-05-18)
+• Updated input 'pre-commit-hooks':
+    'github:cachix/git-hooks.nix/16ec914f6fb6f599ce988427d9d94efddf25fe6d?narHash=sha256-wibppH3g/E2lxU43ZQHC5yA/7kIKLGxVEnsnVK1BtRg%3D' (2025-06-24)
+  → 'git+https://github.com/cachix/git-hooks.nix?ref=refs/heads/master&rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1' (2025-06-24)
+• Updated input 'pre-commit-hooks/flake-compat':
+    'github:edolstra/flake-compat/0f9255e01c2351cc7d116c072cb317785dd33b33?narHash=sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U%3D' (2023-10-04)
+  → 'git+https://github.com/edolstra/flake-compat?ref=refs/heads/master&rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1' (2023-10-04)
+• Updated input 'pre-commit-hooks/gitignore':
+    'github:hercules-ci/gitignore.nix/637db329424fd7e46cf4185293b9cc8c88c95394?narHash=sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs%3D' (2024-02-28)
+  → 'git+https://github.com/hercules-ci/gitignore.nix?ref=refs/heads/master&rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1' (2024-02-28)
+• Updated input 'pre-commit-hooks/nixpkgs':
+    'github:NixOS/nixpkgs/a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc?narHash=sha256-8AKquNnnSaJRXZxc5YmF/WfmxiHX6MMZZasRP6RRQkE%3D' (2024-11-05)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1' (2024-11-05)
+cargo build  --release --target-dir gems/codetracer-ruby-recorder/ext/native_tracer/target --manifest-path gems/codetracer-ruby-recorder/ext/native_tracer/Cargo.toml
+   Compiling proc-macro2 v1.0.106
+   Compiling quote v1.0.45
+   Compiling unicode-ident v1.0.24
+   Compiling libc v0.2.186
+   Compiling shlex v1.3.0
+   Compiling find-msvc-tools v0.1.9
+   Compiling cfg-if v1.0.4
+   Compiling stable_deref_trait v1.2.1
+   Compiling serde_core v1.0.228
+   Compiling memchr v2.8.0
+   Compiling jobserver v0.1.34
+   Compiling cc v1.2.62
+   Compiling syn v2.0.117
+   Compiling glob v0.3.3
+   Compiling writeable v0.6.3
+   Compiling clang-sys v1.8.1
+   Compiling litemap v0.8.2
+   Compiling pkg-config v0.3.33
+   Compiling serde v1.0.228
+   Compiling aho-corasick v1.1.4
+   Compiling zstd-sys v2.0.16+zstd.1.5.7
+   Compiling minimal-lexical v0.2.1
+   Compiling utf8_iter v1.0.4
+   Compiling regex-syntax v0.8.10
+   Compiling zmij v1.0.21
+   Compiling icu_properties_data v2.2.0
+   Compiling icu_normalizer_data v2.2.0
+   Compiling version_check v0.9.5
+   Compiling generic-array v0.14.7
+   Compiling synstructure v0.13.2
+   Compiling regex-automata v0.4.14
+   Compiling nom v7.1.3
+   Compiling zerofrom-derive v0.1.7
+   Compiling yoke-derive v0.8.2
+   Compiling zerofrom v0.1.8
+   Compiling zerovec-derive v0.11.3
+   Compiling yoke v0.8.2
+   Compiling displaydoc v0.2.5
+   Compiling serde_derive v1.0.228
+   Compiling zerovec v0.11.6
+   Compiling zerotrie v0.2.4
+   Compiling libloading v0.8.9
+   Compiling ring v0.17.14
+   Compiling tinystr v0.8.3
+   Compiling icu_locale_core v2.2.0
+   Compiling potential_utf v0.1.5
+   Compiling icu_collections v2.2.0
+   Compiling zeroize v1.8.2
+   Compiling icu_provider v2.2.0
+   Compiling either v1.15.0
+   Compiling bindgen v0.72.1
+   Compiling strsim v0.11.1
+   Compiling serde_json v1.0.149
+   Compiling ident_case v1.0.1
+   Compiling itertools v0.13.0
+   Compiling darling_core v0.23.0
+   Compiling rustls-pki-types v1.14.1
+   Compiling regex v1.12.3
+   Compiling cexpr v0.6.0
+   Compiling itoa v1.0.18
+   Compiling smallvec v1.15.1
+   Compiling zerocopy v0.8.48
+   Compiling typenum v1.20.0
+   Compiling bitflags v2.11.1
+   Compiling rustc-hash v2.1.2
+   Compiling icu_normalizer v2.2.0
+   Compiling icu_properties v2.2.0
+   Compiling darling_macro v0.23.0
+   Compiling zerocopy-derive v0.8.48
+   Compiling getrandom v0.2.17
+   Compiling crc32fast v1.5.0
+   Compiling getrandom v0.4.2
+   Compiling untrusted v0.9.0
+   Compiling lazy_static v1.5.0
+   Compiling shell-words v1.1.1
+   Compiling autocfg v1.5.0
+   Compiling num-traits v0.2.19
+   Compiling rb-sys-build v0.9.128
+   Compiling darling v0.23.0
+   Compiling idna_adapter v1.2.2
+   Compiling serde_derive_internals v0.29.1
+   Compiling percent-encoding v2.3.2
+   Compiling schemars v0.8.22
+   Compiling zstd-safe v7.2.4
+   Compiling simd-adler32 v0.3.9
+   Compiling rb-sys-env v0.2.3
+   Compiling rustls v0.23.40
+   Compiling base64 v0.22.1
+   Compiling adler2 v2.0.1
+   Compiling miniz_oxide v0.8.9
+   Compiling rustls-webpki v0.103.13
+   Compiling half v2.7.1
+   Compiling form_urlencoded v1.2.2
+   Compiling schemars_derive v0.8.22
+   Compiling idna v1.1.0
+   Compiling serde_with_macros v3.20.0
+   Compiling rb-sys v0.9.128
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling webpki-roots v1.0.7
+   Compiling subtle v2.6.1
+   Compiling log v0.4.29
+   Compiling ciborium-io v0.2.2
+   Compiling once_cell v1.21.4
+   Compiling dyn-clone v1.0.20
+   Compiling ciborium-ll v0.2.2
+   Compiling webpki-roots v0.26.11
+   Compiling digest v0.10.7
+   Compiling serde_with v3.20.0
+   Compiling uuid v1.23.1
+   Compiling flate2 v1.1.9
+   Compiling url v2.5.8
+   Compiling num-derive v0.4.2
+   Compiling serde_repr v0.1.20
+   Compiling codetracer_trace_writer_nim v0.1.0 (/home/user/codetracer-trace-format/codetracer_trace_writer_nim)
+   Compiling cpufeatures v0.2.17
+   Compiling sha2 v0.10.9
+   Compiling codetracer_trace_types v0.19.0 (/home/user/codetracer-trace-format/codetracer_trace_types)
+   Compiling codetracer_ruby_recorder v0.1.0 (/home/user/recut-wt/gems/codetracer-ruby-recorder/ext/native_tracer)
+   Compiling ureq v2.12.1
+   Compiling ciborium v0.2.2
+   Compiling cbor4ii v1.2.3
+   Compiling zstd v0.13.3
+   Compiling urlencoding v2.1.3
+   Compiling codetracer_ctfs v0.1.0 (/home/user/codetracer-trace-format/codetracer_ctfs)
+    Finished `release` profile [optimized] target(s) in 1m 34s
+# Only a Windows build promotes the x86_64-pc-windows-gnu output. On Linux
+# and macOS a leftover cross-target directory (an earlier Windows cross
+# build) must not replace the host build.
+if [ "" = "--target x86_64-pc-windows-gnu" ] && [ -d "gems/codetracer-ruby-recorder/ext/native_tracer/target/x86_64-pc-windows-gnu/release" ]; then rm -rf gems/codetracer-ruby-recorder/ext/native_tracer/target/release; cp -r gems/codetracer-ruby-recorder/ext/native_tracer/target/x86_64-pc-windows-gnu/release gems/codetracer-ruby-recorder/ext/native_tracer/target; mv gems/codetracer-ruby-recorder/ext/native_tracer/target/release/codetracer_ruby_recorder.dll gems/codetracer-ruby-recorder/ext/native_tracer/target/release/codetracer_ruby_recorder.so; fi
+# Ensure the name `require` wants exists as a real file (not an absolute
+# symlink) so that gem build/install works correctly. The copy keeps the
+# link target's mtime, so a newer cargo output still replaces it below.
+# cargo names the cdylib `libcodetracer_ruby_recorder.<so|dylib>`; Ruby's
+# DLEXT is `so` on Linux and `bundle` on macOS. A build that leaves no
+# such file fails here rather than exiting 0 with nothing for the loader
+# to load.
+--- STEP 03 build: just build-extension (= just build; ci.yml 'Build extension'): exit=0 duration=102s HEAD=93dbf69718d138f3331ff927945bb7f7bd9b5bbb finished=2026-12-11T20:18:12Z
+
+=== STEP 04 test: just test (ci.yml 'Run tests')
+workdir: /home/user/recut-wt   HEAD: 93dbf69718d138f3331ff927945bb7f7bd9b5bbb   tree: 12e15aa1683ea33dbdd70b4e84b7fc7af2060609
+started: 2026-12-11T20:18:12Z   user: gate (uid 30033), login shell (bash -lc)   env: dev
+$ timeout 3600 just test
+warning: not writing modified lock file of flake 'git+file:///home/user/recut-wt':
+• Updated input 'codetracer-trace-format':
+    'github:metacraft-labs/codetracer-trace-format/2f01e602e70f69a04675293f3fa0d5bad9f196a1?narHash=sha256-r%2BO8Jdc%2BFksNGVAGqVrE9oHIPiabW%2BWN1YNRUxtzZOY%3D' (2026-11-15)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format?ref=refs/heads/stable&rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1' (2026-11-15)
+• Updated input 'codetracer-trace-format-nim':
+    'github:metacraft-labs/codetracer-trace-format-nim/df5d2d021c5273b422e9757c18cf465101369961?narHash=sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc%3D' (2026-11-22)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format-nim?ref=refs/heads/dev&rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1' (2026-11-22)
+• Updated input 'fenix':
+    'github:nix-community/fenix/411d129fad840043f724f98719706be39aa7de9c?narHash=sha256-82koJGbd4Z2fkoKRahRrSQY/lHjrXuMvsyUC65%2BcphU%3D' (2025-08-06)
+  → 'git+https://github.com/nix-community/fenix?ref=refs/heads/main&rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1' (2025-08-06)
+• Updated input 'fenix/rust-analyzer-src':
+    'github:rust-lang/rust-analyzer/75436532df916b370552652b4df601273e518025?narHash=sha256-a%2BhFq6zFCDhGrW7yK9le4Do80dbQIaYS0ijpOY53i7A%3D' (2025-08-05)
+  → 'git+https://github.com/rust-lang/rust-analyzer?ref=refs/heads/master&rev=75436532df916b370552652b4df601273e518025&shallow=1' (2025-08-05)
+• Updated input 'nim-results':
+    'github:metacraft-labs/nim-results/84b23a838da9edb158c54e80590841f6b6fd3201?narHash=sha256-e4YB9yp4Od4BX/yiHS7p0yELitgExVnZcBwjWw0EZSo%3D' (2026-11-25)
+  → 'git+https://github.com/metacraft-labs/nim-results?ref=refs/heads/master&rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1' (2026-11-25)
+• Updated input 'nim-stew':
+    'github:metacraft-labs/nim-stew/dc32244eb18e35c20145330a179de38d64867c49?narHash=sha256-jU7Kf5o6O5kTpI%2BH%2BBBXoU1pZPlQqIknUTLzZFKHViw%3D' (2026-11-16)
+  → 'git+https://github.com/metacraft-labs/nim-stew?ref=refs/heads/master&rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1' (2026-11-16)
+• Updated input 'nixpkgs':
+    'github:NixOS/nixpkgs/687f05a9184cad4eaf905c48b63649e3a86f5433?narHash=sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg%3D' (2026-05-18)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1' (2026-05-18)
+• Updated input 'pre-commit-hooks':
+    'github:cachix/git-hooks.nix/16ec914f6fb6f599ce988427d9d94efddf25fe6d?narHash=sha256-wibppH3g/E2lxU43ZQHC5yA/7kIKLGxVEnsnVK1BtRg%3D' (2025-06-24)
+  → 'git+https://github.com/cachix/git-hooks.nix?ref=refs/heads/master&rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1' (2025-06-24)
+• Updated input 'pre-commit-hooks/flake-compat':
+    'github:edolstra/flake-compat/0f9255e01c2351cc7d116c072cb317785dd33b33?narHash=sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U%3D' (2023-10-04)
+  → 'git+https://github.com/edolstra/flake-compat?ref=refs/heads/master&rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1' (2023-10-04)
+• Updated input 'pre-commit-hooks/gitignore':
+    'github:hercules-ci/gitignore.nix/637db329424fd7e46cf4185293b9cc8c88c95394?narHash=sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs%3D' (2024-02-28)
+  → 'git+https://github.com/hercules-ci/gitignore.nix?ref=refs/heads/master&rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1' (2024-02-28)
+• Updated input 'pre-commit-hooks/nixpkgs':
+    'github:NixOS/nixpkgs/a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc?narHash=sha256-8AKquNnnSaJRXZxc5YmF/WfmxiHX6MMZZasRP6RRQkE%3D' (2024-11-05)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1' (2024-11-05)
+cargo test --manifest-path gems/codetracer-ruby-recorder/ext/native_tracer/Cargo.toml
+   Compiling proc-macro2 v1.0.106
+   Compiling unicode-ident v1.0.24
+   Compiling quote v1.0.45
+   Compiling libc v0.2.186
+   Compiling cfg-if v1.0.4
+   Compiling shlex v1.3.0
+   Compiling memchr v2.8.0
+   Compiling find-msvc-tools v0.1.9
+   Compiling stable_deref_trait v1.2.1
+   Compiling serde_core v1.0.228
+   Compiling syn v2.0.117
+   Compiling jobserver v0.1.34
+   Compiling cc v1.2.62
+   Compiling glob v0.3.3
+   Compiling clang-sys v1.8.1
+   Compiling litemap v0.8.2
+   Compiling writeable v0.6.3
+   Compiling pkg-config v0.3.33
+   Compiling serde v1.0.228
+   Compiling aho-corasick v1.1.4
+   Compiling zstd-sys v2.0.16+zstd.1.5.7
+   Compiling version_check v0.9.5
+   Compiling icu_properties_data v2.2.0
+   Compiling zmij v1.0.21
+   Compiling icu_normalizer_data v2.2.0
+   Compiling synstructure v0.13.2
+   Compiling utf8_iter v1.0.4
+   Compiling minimal-lexical v0.2.1
+   Compiling regex-syntax v0.8.10
+   Compiling nom v7.1.3
+   Compiling zerofrom-derive v0.1.7
+   Compiling yoke-derive v0.8.2
+   Compiling zerovec-derive v0.11.3
+   Compiling zerofrom v0.1.8
+   Compiling displaydoc v0.2.5
+   Compiling yoke v0.8.2
+   Compiling serde_derive v1.0.228
+   Compiling zerotrie v0.2.4
+   Compiling zerovec v0.11.6
+   Compiling regex-automata v0.4.14
+   Compiling tinystr v0.8.3
+   Compiling icu_locale_core v2.2.0
+   Compiling potential_utf v0.1.5
+   Compiling icu_collections v2.2.0
+   Compiling icu_provider v2.2.0
+   Compiling generic-array v0.14.7
+   Compiling ring v0.17.14
+   Compiling libloading v0.8.9
+   Compiling zeroize v1.8.2
+   Compiling ident_case v1.0.1
+   Compiling serde_json v1.0.149
+   Compiling strsim v0.11.1
+   Compiling either v1.15.0
+   Compiling bindgen v0.72.1
+   Compiling itertools v0.13.0
+   Compiling darling_core v0.23.0
+   Compiling rustls-pki-types v1.14.1
+   Compiling regex v1.12.3
+   Compiling cexpr v0.6.0
+   Compiling bitflags v2.11.1
+   Compiling rustc-hash v2.1.2
+   Compiling typenum v1.20.0
+   Compiling itoa v1.0.18
+   Compiling zerocopy v0.8.48
+   Compiling smallvec v1.15.1
+   Compiling icu_normalizer v2.2.0
+   Compiling icu_properties v2.2.0
+   Compiling darling_macro v0.23.0
+   Compiling zerocopy-derive v0.8.48
+   Compiling getrandom v0.2.17
+   Compiling untrusted v0.9.0
+   Compiling autocfg v1.5.0
+   Compiling crc32fast v1.5.0
+   Compiling lazy_static v1.5.0
+   Compiling shell-words v1.1.1
+   Compiling getrandom v0.4.2
+   Compiling num-traits v0.2.19
+   Compiling idna_adapter v1.2.2
+   Compiling darling v0.23.0
+   Compiling serde_derive_internals v0.29.1
+   Compiling zstd-safe v7.2.4
+   Compiling rb-sys-build v0.9.128
+   Compiling rustls v0.23.40
+   Compiling simd-adler32 v0.3.9
+   Compiling rb-sys-env v0.2.3
+   Compiling base64 v0.22.1
+   Compiling percent-encoding v2.3.2
+   Compiling schemars v0.8.22
+   Compiling adler2 v2.0.1
+   Compiling miniz_oxide v0.8.9
+   Compiling form_urlencoded v1.2.2
+   Compiling rustls-webpki v0.103.13
+   Compiling rb-sys v0.9.128
+   Compiling schemars_derive v0.8.22
+   Compiling half v2.7.1
+   Compiling serde_with_macros v3.20.0
+   Compiling idna v1.1.0
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling webpki-roots v1.0.7
+   Compiling subtle v2.6.1
+   Compiling log v0.4.29
+   Compiling once_cell v1.21.4
+   Compiling ciborium-io v0.2.2
+   Compiling dyn-clone v1.0.20
+   Compiling ciborium-ll v0.2.2
+   Compiling webpki-roots v0.26.11
+   Compiling digest v0.10.7
+   Compiling serde_with v3.20.0
+   Compiling flate2 v1.1.9
+   Compiling uuid v1.23.1
+   Compiling url v2.5.8
+   Compiling num-derive v0.4.2
+   Compiling serde_repr v0.1.20
+   Compiling codetracer_trace_writer_nim v0.1.0 (/home/user/codetracer-trace-format/codetracer_trace_writer_nim)
+   Compiling cpufeatures v0.2.17
+   Compiling sha2 v0.10.9
+   Compiling codetracer_trace_types v0.19.0 (/home/user/codetracer-trace-format/codetracer_trace_types)
+   Compiling ureq v2.12.1
+   Compiling codetracer_ruby_recorder v0.1.0 (/home/user/recut-wt/gems/codetracer-ruby-recorder/ext/native_tracer)
+   Compiling zstd v0.13.3
+   Compiling ciborium v0.2.2
+   Compiling cbor4ii v1.2.3
+   Compiling urlencoding v2.1.3
+   Compiling codetracer_ctfs v0.1.0 (/home/user/codetracer-trace-format/codetracer_ctfs)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 51.42s
+     Running unittests src/lib.rs (gems/codetracer-ruby-recorder/ext/native_tracer/target/debug/deps/codetracer_ruby_recorder-dc86a26af9165e34)
+
+running 2 tests
+test shared_trace_storage_adapter_tests::ruby_recorder_uses_shared_managed_sender_for_materialized_artifacts ... ok
+test shared_trace_storage_adapter_tests::ruby_recorder_binds_shared_trace_storage_config ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/storage_contract_conformance.rs (gems/codetracer-ruby-recorder/ext/native_tracer/target/debug/deps/storage_contract_conformance-2332b5fabedcf2b7)
+
+running 2 tests
+test the_native_extension_depends_on_the_shared_storage_contract ... ok
+test the_recorder_has_no_private_storage_parser_sender_or_static_config_parser ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+ruby -Itest test/gem_installation.rb
+Run options: --seed 20379
+
+# Running:
+
+Successfully installed codetracer-pure-ruby-recorder-0.1.0
+Parsing documentation for codetracer-pure-ruby-recorder-0.1.0
+Installing ri documentation for codetracer-pure-ruby-recorder-0.1.0
+Done installing documentation for codetracer-pure-ruby-recorder after 0 seconds
+1 gem installed
+.cargo build  --release --target-dir gems/codetracer-ruby-recorder/ext/native_tracer/target --manifest-path gems/codetracer-ruby-recorder/ext/native_tracer/Cargo.toml
+   Compiling codetracer_trace_writer_nim v0.1.0 (/home/user/codetracer-trace-format/codetracer_trace_writer_nim)
+   Compiling codetracer_ruby_recorder v0.1.0 (/home/user/recut-wt/gems/codetracer-ruby-recorder/ext/native_tracer)
+    Finished `release` profile [optimized] target(s) in 28.82s
+# Only a Windows build promotes the x86_64-pc-windows-gnu output. On Linux
+# and macOS a leftover cross-target directory (an earlier Windows cross
+# build) must not replace the host build.
+if [ "" = "--target x86_64-pc-windows-gnu" ] && [ -d "gems/codetracer-ruby-recorder/ext/native_tracer/target/x86_64-pc-windows-gnu/release" ]; then rm -rf gems/codetracer-ruby-recorder/ext/native_tracer/target/release; cp -r gems/codetracer-ruby-recorder/ext/native_tracer/target/x86_64-pc-windows-gnu/release gems/codetracer-ruby-recorder/ext/native_tracer/target; mv gems/codetracer-ruby-recorder/ext/native_tracer/target/release/codetracer_ruby_recorder.dll gems/codetracer-ruby-recorder/ext/native_tracer/target/release/codetracer_ruby_recorder.so; fi
+# Ensure the name `require` wants exists as a real file (not an absolute
+# symlink) so that gem build/install works correctly. The copy keeps the
+# link target's mtime, so a newer cargo output still replaces it below.
+# cargo names the cdylib `libcodetracer_ruby_recorder.<so|dylib>`; Ruby's
+# DLEXT is `so` on Linux and `bundle` on macOS. A build that leaves no
+# such file fails here rather than exiting 0 with nothing for the loader
+# to load.
+Successfully installed codetracer-ruby-recorder-0.1.0
+Parsing documentation for codetracer-ruby-recorder-0.1.0
+Installing ri documentation for codetracer-ruby-recorder-0.1.0
+Done installing documentation for codetracer-ruby-recorder after 0 seconds
+1 gem installed
+.
+
+Finished in 33.522099s, 0.0597 runs/s, 0.2386 assertions/s.
+
+2 runs, 8 assertions, 0 failures, 0 errors, 0 skips
+ruby -Itest -e 'Dir["test/test_*.rb"].each { |f| require File.expand_path(f) }'
+Run options: --seed 15232
+
+# Running:
+
+......................................."hello"
+world
+test...."after reset"
+."detailed_p"
+{key: "value", number: 123}
+detailed_puts
+{key: "value", number: 123}
+detailed_print{key: "value", number: 123}."multitest"
+"one left"
+."once"
+"after uninstall"
+.........."original restored"
+...a
+b
+a
+b
+............................................................................................................................
+
+Finished in 38.879964s, 4.7068 runs/s, 65.8180 assertions/s.
+
+183 runs, 2559 assertions, 0 failures, 0 errors, 0 skips
+just verify-cli-convention
+bash tests/verify-cli-convention-no-silent-skip.sh
+ok: '--format' absent from native --help
+ok: 'CODETRACER_FORMAT' absent from native --help
+ok: '--help' present in native --help
+ok: '--out-dir' present in native --help
+ok: '--version' present in native --help
+ok: 'ct print' present in native --help
+ok: 'CODETRACER_RUBY_RECORDER_OUT_DIR' present in native --help
+ok: 'CODETRACER_RUBY_RECORDER_DISABLED' present in native --help
+ok: '--format' absent from pure --help
+ok: 'CODETRACER_FORMAT' absent from pure --help
+ok: '--help' present in pure --help
+ok: '--out-dir' present in pure --help
+ok: '--version' present in pure --help
+ok: 'ct print' present in pure --help
+ok: 'CODETRACER_RUBY_RECORDER_OUT_DIR' present in pure --help
+ok: 'CODETRACER_RUBY_RECORDER_DISABLED' present in pure --help
+ok: 'codetracer-ruby-recorder' present in native --version
+ok: 'codetracer-pure-ruby-recorder' present in pure --version
+ok: native --format json: --format rejected with non-zero exit
+ok: native -f binary: --format rejected with non-zero exit
+ok: pure --format json: --format rejected with non-zero exit
+ok: pure -f binary: --format rejected with non-zero exit
+ok: CODETRACER_RUBY_RECORDER_OUT_DIR referenced in both gem lib/ trees
+ok: CODETRACER_RUBY_RECORDER_DISABLED referenced in both gem lib/ trees
+ok: native lib does not reference legacy trace.json / trace.bin output paths
+ok: Rust extension does not branch on Json / Binary format variants
+verify-cli-convention-no-silent-skip: all checks passed
+just verify-no-private-spec-references
+bash tests/verify-no-private-spec-references.sh
+OK: no private spec, milestone or policy references in /home/user/recut-wt
+bash tests/test_build_extension_target_dir.sh
+cargo build  --release --target-dir gems/codetracer-ruby-recorder/ext/native_tracer/target --manifest-path gems/codetracer-ruby-recorder/ext/native_tracer/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.09s
+# Only a Windows build promotes the x86_64-pc-windows-gnu output. On Linux
+# and macOS a leftover cross-target directory (an earlier Windows cross
+# build) must not replace the host build.
+if [ "" = "--target x86_64-pc-windows-gnu" ] && [ -d "gems/codetracer-ruby-recorder/ext/native_tracer/target/x86_64-pc-windows-gnu/release" ]; then rm -rf gems/codetracer-ruby-recorder/ext/native_tracer/target/release; cp -r gems/codetracer-ruby-recorder/ext/native_tracer/target/x86_64-pc-windows-gnu/release gems/codetracer-ruby-recorder/ext/native_tracer/target; mv gems/codetracer-ruby-recorder/ext/native_tracer/target/release/codetracer_ruby_recorder.dll gems/codetracer-ruby-recorder/ext/native_tracer/target/release/codetracer_ruby_recorder.so; fi
+# Ensure the name `require` wants exists as a real file (not an absolute
+# symlink) so that gem build/install works correctly. The copy keeps the
+# link target's mtime, so a newer cargo output still replaces it below.
+# cargo names the cdylib `libcodetracer_ruby_recorder.<so|dylib>`; Ruby's
+# DLEXT is `so` on Linux and `bundle` on macOS. A build that leaves no
+# such file fails here rather than exiting 0 with nothing for the loader
+# to load.
+ok: extension built into gems/codetracer-ruby-recorder/ext/native_tracer/target/release under a foreign CARGO_TARGET_DIR
+ok: build-extension fails when no extension results
+bash tests/test_recipe_reads_project_files_from_its_root.sh
+ok: repro.nim reads no file relative to the working directory
+ok: the matcher flags a working-directory read
+--- STEP 04 test: just test (ci.yml 'Run tests'): exit=0 duration=135s HEAD=93dbf69718d138f3331ff927945bb7f7bd9b5bbb finished=2026-12-11T20:20:27Z
+
+=== STEP 05 lint: just lint (lint-rust = cargo fmt --check, lint-ruby = rubocop, lint-nix = nixfmt --check, verify-cli-convention, verify-no-private-spec-references; flake checks.pre-commit-check hook 'lint')
+workdir: /home/user/recut-wt   HEAD: 93dbf69718d138f3331ff927945bb7f7bd9b5bbb   tree: 12e15aa1683ea33dbdd70b4e84b7fc7af2060609
+started: 2026-12-11T20:20:27Z   user: gate (uid 30033), login shell (bash -lc)   env: dev
+$ timeout 1800 just lint
+warning: not writing modified lock file of flake 'git+file:///home/user/recut-wt':
+• Updated input 'codetracer-trace-format':
+    'github:metacraft-labs/codetracer-trace-format/2f01e602e70f69a04675293f3fa0d5bad9f196a1?narHash=sha256-r%2BO8Jdc%2BFksNGVAGqVrE9oHIPiabW%2BWN1YNRUxtzZOY%3D' (2026-11-15)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format?ref=refs/heads/stable&rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1' (2026-11-15)
+• Updated input 'codetracer-trace-format-nim':
+    'github:metacraft-labs/codetracer-trace-format-nim/df5d2d021c5273b422e9757c18cf465101369961?narHash=sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc%3D' (2026-11-22)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format-nim?ref=refs/heads/dev&rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1' (2026-11-22)
+• Updated input 'fenix':
+    'github:nix-community/fenix/411d129fad840043f724f98719706be39aa7de9c?narHash=sha256-82koJGbd4Z2fkoKRahRrSQY/lHjrXuMvsyUC65%2BcphU%3D' (2025-08-06)
+  → 'git+https://github.com/nix-community/fenix?ref=refs/heads/main&rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1' (2025-08-06)
+• Updated input 'fenix/rust-analyzer-src':
+    'github:rust-lang/rust-analyzer/75436532df916b370552652b4df601273e518025?narHash=sha256-a%2BhFq6zFCDhGrW7yK9le4Do80dbQIaYS0ijpOY53i7A%3D' (2025-08-05)
+  → 'git+https://github.com/rust-lang/rust-analyzer?ref=refs/heads/master&rev=75436532df916b370552652b4df601273e518025&shallow=1' (2025-08-05)
+• Updated input 'nim-results':
+    'github:metacraft-labs/nim-results/84b23a838da9edb158c54e80590841f6b6fd3201?narHash=sha256-e4YB9yp4Od4BX/yiHS7p0yELitgExVnZcBwjWw0EZSo%3D' (2026-11-25)
+  → 'git+https://github.com/metacraft-labs/nim-results?ref=refs/heads/master&rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1' (2026-11-25)
+• Updated input 'nim-stew':
+    'github:metacraft-labs/nim-stew/dc32244eb18e35c20145330a179de38d64867c49?narHash=sha256-jU7Kf5o6O5kTpI%2BH%2BBBXoU1pZPlQqIknUTLzZFKHViw%3D' (2026-11-16)
+  → 'git+https://github.com/metacraft-labs/nim-stew?ref=refs/heads/master&rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1' (2026-11-16)
+• Updated input 'nixpkgs':
+    'github:NixOS/nixpkgs/687f05a9184cad4eaf905c48b63649e3a86f5433?narHash=sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg%3D' (2026-05-18)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1' (2026-05-18)
+• Updated input 'pre-commit-hooks':
+    'github:cachix/git-hooks.nix/16ec914f6fb6f599ce988427d9d94efddf25fe6d?narHash=sha256-wibppH3g/E2lxU43ZQHC5yA/7kIKLGxVEnsnVK1BtRg%3D' (2025-06-24)
+  → 'git+https://github.com/cachix/git-hooks.nix?ref=refs/heads/master&rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1' (2025-06-24)
+• Updated input 'pre-commit-hooks/flake-compat':
+    'github:edolstra/flake-compat/0f9255e01c2351cc7d116c072cb317785dd33b33?narHash=sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U%3D' (2023-10-04)
+  → 'git+https://github.com/edolstra/flake-compat?ref=refs/heads/master&rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1' (2023-10-04)
+• Updated input 'pre-commit-hooks/gitignore':
+    'github:hercules-ci/gitignore.nix/637db329424fd7e46cf4185293b9cc8c88c95394?narHash=sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs%3D' (2024-02-28)
+  → 'git+https://github.com/hercules-ci/gitignore.nix?ref=refs/heads/master&rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1' (2024-02-28)
+• Updated input 'pre-commit-hooks/nixpkgs':
+    'github:NixOS/nixpkgs/a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc?narHash=sha256-8AKquNnnSaJRXZxc5YmF/WfmxiHX6MMZZasRP6RRQkE%3D' (2024-11-05)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1' (2024-11-05)
+just lint-rust
+cargo fmt --check --manifest-path gems/codetracer-ruby-recorder/ext/native_tracer/Cargo.toml
+just lint-ruby
+if command -v bundle >/dev/null && bundle exec rubocop -v >/dev/null 2>&1; then bundle exec rubocop; else echo "rubocop not available; skipping"; fi
+Inspecting 131 files
+........................................................................................W......W..WW...............................
+
+Offenses:
+
+test/tmp/assignment_events/class_body_then_method.rb:3:3: W: [Correctable] Lint/UselessAssignment: Useless assignment to variable - copy.
+  copy = value
+  ^^^^
+test/tmp/assignment_events/literals.rb:9:1: W: [Correctable] Lint/UselessAssignment: Useless assignment to variable - nil_value. Did you mean int_value?
+nil_value = 1
+^^^^^^^^^
+test/tmp/assignment_events/raising_equality.rb:6:1: W: [Correctable] Lint/UselessAssignment: Useless assignment to variable - item.
+item = Touchy.new
+^^^^
+test/tmp/assignment_events/rebinding.rb:1:1: W: [Correctable] Lint/UselessAssignment: Useless assignment to variable - counter.
+counter = 1
+^^^^^^^
+test/tmp/assignment_events/rebinding.rb:2:1: W: [Correctable] Lint/UselessAssignment: Useless assignment to variable - counter.
+counter = 2
+^^^^^^^
+
+131 files inspected, 5 offenses detected, 5 offenses autocorrectable
+error: Recipe `lint-ruby` failed on line 111 with exit code 1
+error: Recipe `lint` failed on line 115 with exit code 1
+--- STEP 05 lint: just lint (lint-rust = cargo fmt --check, lint-ruby = rubocop, lint-nix = nixfmt --check, verify-cli-convention, verify-no-private-spec-references; flake checks.pre-commit-check hook 'lint'): exit=1 duration=12s HEAD=93dbf69718d138f3331ff927945bb7f7bd9b5bbb finished=2026-12-11T20:20:39Z
+
+=== STEP 05c lint (just lint recipe, run on its own): just lint-nix
+workdir: /home/user/recut-wt   HEAD: 93dbf69718d138f3331ff927945bb7f7bd9b5bbb   tree: 12e15aa1683ea33dbdd70b4e84b7fc7af2060609
+started: 2026-12-11T20:20:39Z   user: gate (uid 30033), login shell (bash -lc)   env: dev
+$ timeout 900 just lint-nix
+warning: not writing modified lock file of flake 'git+file:///home/user/recut-wt':
+• Updated input 'codetracer-trace-format':
+    'github:metacraft-labs/codetracer-trace-format/2f01e602e70f69a04675293f3fa0d5bad9f196a1?narHash=sha256-r%2BO8Jdc%2BFksNGVAGqVrE9oHIPiabW%2BWN1YNRUxtzZOY%3D' (2026-11-15)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format?ref=refs/heads/stable&rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1' (2026-11-15)
+• Updated input 'codetracer-trace-format-nim':
+    'github:metacraft-labs/codetracer-trace-format-nim/df5d2d021c5273b422e9757c18cf465101369961?narHash=sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc%3D' (2026-11-22)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format-nim?ref=refs/heads/dev&rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1' (2026-11-22)
+• Updated input 'fenix':
+    'github:nix-community/fenix/411d129fad840043f724f98719706be39aa7de9c?narHash=sha256-82koJGbd4Z2fkoKRahRrSQY/lHjrXuMvsyUC65%2BcphU%3D' (2025-08-06)
+  → 'git+https://github.com/nix-community/fenix?ref=refs/heads/main&rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1' (2025-08-06)
+• Updated input 'fenix/rust-analyzer-src':
+    'github:rust-lang/rust-analyzer/75436532df916b370552652b4df601273e518025?narHash=sha256-a%2BhFq6zFCDhGrW7yK9le4Do80dbQIaYS0ijpOY53i7A%3D' (2025-08-05)
+  → 'git+https://github.com/rust-lang/rust-analyzer?ref=refs/heads/master&rev=75436532df916b370552652b4df601273e518025&shallow=1' (2025-08-05)
+• Updated input 'nim-results':
+    'github:metacraft-labs/nim-results/84b23a838da9edb158c54e80590841f6b6fd3201?narHash=sha256-e4YB9yp4Od4BX/yiHS7p0yELitgExVnZcBwjWw0EZSo%3D' (2026-11-25)
+  → 'git+https://github.com/metacraft-labs/nim-results?ref=refs/heads/master&rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1' (2026-11-25)
+• Updated input 'nim-stew':
+    'github:metacraft-labs/nim-stew/dc32244eb18e35c20145330a179de38d64867c49?narHash=sha256-jU7Kf5o6O5kTpI%2BH%2BBBXoU1pZPlQqIknUTLzZFKHViw%3D' (2026-11-16)
+  → 'git+https://github.com/metacraft-labs/nim-stew?ref=refs/heads/master&rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1' (2026-11-16)
+• Updated input 'nixpkgs':
+    'github:NixOS/nixpkgs/687f05a9184cad4eaf905c48b63649e3a86f5433?narHash=sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg%3D' (2026-05-18)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1' (2026-05-18)
+• Updated input 'pre-commit-hooks':
+    'github:cachix/git-hooks.nix/16ec914f6fb6f599ce988427d9d94efddf25fe6d?narHash=sha256-wibppH3g/E2lxU43ZQHC5yA/7kIKLGxVEnsnVK1BtRg%3D' (2025-06-24)
+  → 'git+https://github.com/cachix/git-hooks.nix?ref=refs/heads/master&rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1' (2025-06-24)
+• Updated input 'pre-commit-hooks/flake-compat':
+    'github:edolstra/flake-compat/0f9255e01c2351cc7d116c072cb317785dd33b33?narHash=sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U%3D' (2023-10-04)
+  → 'git+https://github.com/edolstra/flake-compat?ref=refs/heads/master&rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1' (2023-10-04)
+• Updated input 'pre-commit-hooks/gitignore':
+    'github:hercules-ci/gitignore.nix/637db329424fd7e46cf4185293b9cc8c88c95394?narHash=sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs%3D' (2024-02-28)
+  → 'git+https://github.com/hercules-ci/gitignore.nix?ref=refs/heads/master&rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1' (2024-02-28)
+• Updated input 'pre-commit-hooks/nixpkgs':
+    'github:NixOS/nixpkgs/a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc?narHash=sha256-8AKquNnnSaJRXZxc5YmF/WfmxiHX6MMZZasRP6RRQkE%3D' (2024-11-05)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1' (2024-11-05)
+command -v nixfmt >/dev/null || { echo "nixfmt not found: run inside the dev shell (nix develop)" >&2; exit 1; }
+find . -name '*.nix' -not -path './.git/*' -print0 | xargs -0 nixfmt --check
+--- STEP 05c lint (just lint recipe, run on its own): just lint-nix: exit=0 duration=7s HEAD=93dbf69718d138f3331ff927945bb7f7bd9b5bbb finished=2026-12-11T20:20:46Z
+
+=== STEP 05d lint (just lint recipe, run on its own): just verify-cli-convention
+workdir: /home/user/recut-wt   HEAD: 93dbf69718d138f3331ff927945bb7f7bd9b5bbb   tree: 12e15aa1683ea33dbdd70b4e84b7fc7af2060609
+started: 2026-12-11T20:20:46Z   user: gate (uid 30033), login shell (bash -lc)   env: dev
+$ timeout 900 just verify-cli-convention
+warning: not writing modified lock file of flake 'git+file:///home/user/recut-wt':
+• Updated input 'codetracer-trace-format':
+    'github:metacraft-labs/codetracer-trace-format/2f01e602e70f69a04675293f3fa0d5bad9f196a1?narHash=sha256-r%2BO8Jdc%2BFksNGVAGqVrE9oHIPiabW%2BWN1YNRUxtzZOY%3D' (2026-11-15)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format?ref=refs/heads/stable&rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1' (2026-11-15)
+• Updated input 'codetracer-trace-format-nim':
+    'github:metacraft-labs/codetracer-trace-format-nim/df5d2d021c5273b422e9757c18cf465101369961?narHash=sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc%3D' (2026-11-22)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format-nim?ref=refs/heads/dev&rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1' (2026-11-22)
+• Updated input 'fenix':
+    'github:nix-community/fenix/411d129fad840043f724f98719706be39aa7de9c?narHash=sha256-82koJGbd4Z2fkoKRahRrSQY/lHjrXuMvsyUC65%2BcphU%3D' (2025-08-06)
+  → 'git+https://github.com/nix-community/fenix?ref=refs/heads/main&rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1' (2025-08-06)
+• Updated input 'fenix/rust-analyzer-src':
+    'github:rust-lang/rust-analyzer/75436532df916b370552652b4df601273e518025?narHash=sha256-a%2BhFq6zFCDhGrW7yK9le4Do80dbQIaYS0ijpOY53i7A%3D' (2025-08-05)
+  → 'git+https://github.com/rust-lang/rust-analyzer?ref=refs/heads/master&rev=75436532df916b370552652b4df601273e518025&shallow=1' (2025-08-05)
+• Updated input 'nim-results':
+    'github:metacraft-labs/nim-results/84b23a838da9edb158c54e80590841f6b6fd3201?narHash=sha256-e4YB9yp4Od4BX/yiHS7p0yELitgExVnZcBwjWw0EZSo%3D' (2026-11-25)
+  → 'git+https://github.com/metacraft-labs/nim-results?ref=refs/heads/master&rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1' (2026-11-25)
+• Updated input 'nim-stew':
+    'github:metacraft-labs/nim-stew/dc32244eb18e35c20145330a179de38d64867c49?narHash=sha256-jU7Kf5o6O5kTpI%2BH%2BBBXoU1pZPlQqIknUTLzZFKHViw%3D' (2026-11-16)
+  → 'git+https://github.com/metacraft-labs/nim-stew?ref=refs/heads/master&rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1' (2026-11-16)
+• Updated input 'nixpkgs':
+    'github:NixOS/nixpkgs/687f05a9184cad4eaf905c48b63649e3a86f5433?narHash=sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg%3D' (2026-05-18)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1' (2026-05-18)
+• Updated input 'pre-commit-hooks':
+    'github:cachix/git-hooks.nix/16ec914f6fb6f599ce988427d9d94efddf25fe6d?narHash=sha256-wibppH3g/E2lxU43ZQHC5yA/7kIKLGxVEnsnVK1BtRg%3D' (2025-06-24)
+  → 'git+https://github.com/cachix/git-hooks.nix?ref=refs/heads/master&rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1' (2025-06-24)
+• Updated input 'pre-commit-hooks/flake-compat':
+    'github:edolstra/flake-compat/0f9255e01c2351cc7d116c072cb317785dd33b33?narHash=sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U%3D' (2023-10-04)
+  → 'git+https://github.com/edolstra/flake-compat?ref=refs/heads/master&rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1' (2023-10-04)
+• Updated input 'pre-commit-hooks/gitignore':
+    'github:hercules-ci/gitignore.nix/637db329424fd7e46cf4185293b9cc8c88c95394?narHash=sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs%3D' (2024-02-28)
+  → 'git+https://github.com/hercules-ci/gitignore.nix?ref=refs/heads/master&rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1' (2024-02-28)
+• Updated input 'pre-commit-hooks/nixpkgs':
+    'github:NixOS/nixpkgs/a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc?narHash=sha256-8AKquNnnSaJRXZxc5YmF/WfmxiHX6MMZZasRP6RRQkE%3D' (2024-11-05)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1' (2024-11-05)
+bash tests/verify-cli-convention-no-silent-skip.sh
+ok: '--format' absent from native --help
+ok: 'CODETRACER_FORMAT' absent from native --help
+ok: '--help' present in native --help
+ok: '--out-dir' present in native --help
+ok: '--version' present in native --help
+ok: 'ct print' present in native --help
+ok: 'CODETRACER_RUBY_RECORDER_OUT_DIR' present in native --help
+ok: 'CODETRACER_RUBY_RECORDER_DISABLED' present in native --help
+ok: '--format' absent from pure --help
+ok: 'CODETRACER_FORMAT' absent from pure --help
+ok: '--help' present in pure --help
+ok: '--out-dir' present in pure --help
+ok: '--version' present in pure --help
+ok: 'ct print' present in pure --help
+ok: 'CODETRACER_RUBY_RECORDER_OUT_DIR' present in pure --help
+ok: 'CODETRACER_RUBY_RECORDER_DISABLED' present in pure --help
+ok: 'codetracer-ruby-recorder' present in native --version
+ok: 'codetracer-pure-ruby-recorder' present in pure --version
+ok: native --format json: --format rejected with non-zero exit
+ok: native -f binary: --format rejected with non-zero exit
+ok: pure --format json: --format rejected with non-zero exit
+ok: pure -f binary: --format rejected with non-zero exit
+ok: CODETRACER_RUBY_RECORDER_OUT_DIR referenced in both gem lib/ trees
+ok: CODETRACER_RUBY_RECORDER_DISABLED referenced in both gem lib/ trees
+ok: native lib does not reference legacy trace.json / trace.bin output paths
+ok: Rust extension does not branch on Json / Binary format variants
+verify-cli-convention-no-silent-skip: all checks passed
+--- STEP 05d lint (just lint recipe, run on its own): just verify-cli-convention: exit=0 duration=8s HEAD=93dbf69718d138f3331ff927945bb7f7bd9b5bbb finished=2026-12-11T20:20:54Z
+
+=== STEP 05e lint (just lint recipe, run on its own): just verify-no-private-spec-references
+workdir: /home/user/recut-wt   HEAD: 93dbf69718d138f3331ff927945bb7f7bd9b5bbb   tree: 12e15aa1683ea33dbdd70b4e84b7fc7af2060609
+started: 2026-12-11T20:20:54Z   user: gate (uid 30033), login shell (bash -lc)   env: dev
+$ timeout 900 just verify-no-private-spec-references
+warning: not writing modified lock file of flake 'git+file:///home/user/recut-wt':
+• Updated input 'codetracer-trace-format':
+    'github:metacraft-labs/codetracer-trace-format/2f01e602e70f69a04675293f3fa0d5bad9f196a1?narHash=sha256-r%2BO8Jdc%2BFksNGVAGqVrE9oHIPiabW%2BWN1YNRUxtzZOY%3D' (2026-11-15)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format?ref=refs/heads/stable&rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1' (2026-11-15)
+• Updated input 'codetracer-trace-format-nim':
+    'github:metacraft-labs/codetracer-trace-format-nim/df5d2d021c5273b422e9757c18cf465101369961?narHash=sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc%3D' (2026-11-22)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format-nim?ref=refs/heads/dev&rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1' (2026-11-22)
+• Updated input 'fenix':
+    'github:nix-community/fenix/411d129fad840043f724f98719706be39aa7de9c?narHash=sha256-82koJGbd4Z2fkoKRahRrSQY/lHjrXuMvsyUC65%2BcphU%3D' (2025-08-06)
+  → 'git+https://github.com/nix-community/fenix?ref=refs/heads/main&rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1' (2025-08-06)
+• Updated input 'fenix/rust-analyzer-src':
+    'github:rust-lang/rust-analyzer/75436532df916b370552652b4df601273e518025?narHash=sha256-a%2BhFq6zFCDhGrW7yK9le4Do80dbQIaYS0ijpOY53i7A%3D' (2025-08-05)
+  → 'git+https://github.com/rust-lang/rust-analyzer?ref=refs/heads/master&rev=75436532df916b370552652b4df601273e518025&shallow=1' (2025-08-05)
+• Updated input 'nim-results':
+    'github:metacraft-labs/nim-results/84b23a838da9edb158c54e80590841f6b6fd3201?narHash=sha256-e4YB9yp4Od4BX/yiHS7p0yELitgExVnZcBwjWw0EZSo%3D' (2026-11-25)
+  → 'git+https://github.com/metacraft-labs/nim-results?ref=refs/heads/master&rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1' (2026-11-25)
+• Updated input 'nim-stew':
+    'github:metacraft-labs/nim-stew/dc32244eb18e35c20145330a179de38d64867c49?narHash=sha256-jU7Kf5o6O5kTpI%2BH%2BBBXoU1pZPlQqIknUTLzZFKHViw%3D' (2026-11-16)
+  → 'git+https://github.com/metacraft-labs/nim-stew?ref=refs/heads/master&rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1' (2026-11-16)
+• Updated input 'nixpkgs':
+    'github:NixOS/nixpkgs/687f05a9184cad4eaf905c48b63649e3a86f5433?narHash=sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg%3D' (2026-05-18)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1' (2026-05-18)
+• Updated input 'pre-commit-hooks':
+    'github:cachix/git-hooks.nix/16ec914f6fb6f599ce988427d9d94efddf25fe6d?narHash=sha256-wibppH3g/E2lxU43ZQHC5yA/7kIKLGxVEnsnVK1BtRg%3D' (2025-06-24)
+  → 'git+https://github.com/cachix/git-hooks.nix?ref=refs/heads/master&rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1' (2025-06-24)
+• Updated input 'pre-commit-hooks/flake-compat':
+    'github:edolstra/flake-compat/0f9255e01c2351cc7d116c072cb317785dd33b33?narHash=sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U%3D' (2023-10-04)
+  → 'git+https://github.com/edolstra/flake-compat?ref=refs/heads/master&rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1' (2023-10-04)
+• Updated input 'pre-commit-hooks/gitignore':
+    'github:hercules-ci/gitignore.nix/637db329424fd7e46cf4185293b9cc8c88c95394?narHash=sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs%3D' (2024-02-28)
+  → 'git+https://github.com/hercules-ci/gitignore.nix?ref=refs/heads/master&rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1' (2024-02-28)
+• Updated input 'pre-commit-hooks/nixpkgs':
+    'github:NixOS/nixpkgs/a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc?narHash=sha256-8AKquNnnSaJRXZxc5YmF/WfmxiHX6MMZZasRP6RRQkE%3D' (2024-11-05)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1' (2024-11-05)
+bash tests/verify-no-private-spec-references.sh
+OK: no private spec, milestone or policy references in /home/user/recut-wt
+--- STEP 05e lint (just lint recipe, run on its own): just verify-no-private-spec-references: exit=0 duration=8s HEAD=93dbf69718d138f3331ff927945bb7f7bd9b5bbb finished=2026-12-11T20:21:02Z
+
+=== STEP 06 pre-commit hooks (.pre-commit-config.yaml) on the batch's changes, staged: scratch worktree at the merge commit, HEAD soft-reset to base
+workdir: /home/user/recut-wt   HEAD: 93dbf69718d138f3331ff927945bb7f7bd9b5bbb   tree: 12e15aa1683ea33dbdd70b4e84b7fc7af2060609
+started: 2026-12-11T20:21:02Z   user: gate (uid 30033), login shell (bash -lc)   env: dev
+$ timeout 1200 set -uo pipefail
+wt=/home/gate/precommit-wt
+rm -rf "$wt"; git worktree prune
+git worktree add --detach "$wt" 93dbf69718d138f3331ff927945bb7f7bd9b5bbb || exit 90
+cd "$wt"
+git reset -q --soft dd718f986019f8fb9d1cae0ca22cd4c72ea633a8
+echo "scratch worktree $wt: HEAD = base dd718f986019f8fb9d1cae0ca22cd4c72ea633a8, index = tree $(git write-tree) (merge 93dbf69718d138f3331ff927945bb7f7bd9b5bbb)"
+echo 'staged paths (git diff --staged --name-status):'; git diff --staged --name-status
+echo 'staged ADDED paths (what both hooks act on):'; git diff --staged --name-only --diff-filter=A
+PC=$(sed -n 's/^exec \([^ ]*pre-commit\) hook-impl.*/\1/p' /home/user/codetracer-ruby-recorder/.git/hooks/pre-commit)
+echo "pre-commit binary (the one .git/hooks/pre-commit runs): $PC"
+"$PC" --version
+"$PC" run --config .pre-commit-config.yaml --hook-stage pre-commit --show-diff-on-failure
+rc=$?
+cd /home/user/recut-wt; git worktree remove --force "$wt"; git worktree prune
+exit $rc
+warning: not writing modified lock file of flake 'git+file:///home/user/recut-wt':
+• Updated input 'codetracer-trace-format':
+    'github:metacraft-labs/codetracer-trace-format/2f01e602e70f69a04675293f3fa0d5bad9f196a1?narHash=sha256-r%2BO8Jdc%2BFksNGVAGqVrE9oHIPiabW%2BWN1YNRUxtzZOY%3D' (2026-11-15)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format?ref=refs/heads/stable&rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1' (2026-11-15)
+• Updated input 'codetracer-trace-format-nim':
+    'github:metacraft-labs/codetracer-trace-format-nim/df5d2d021c5273b422e9757c18cf465101369961?narHash=sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc%3D' (2026-11-22)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format-nim?ref=refs/heads/dev&rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1' (2026-11-22)
+• Updated input 'fenix':
+    'github:nix-community/fenix/411d129fad840043f724f98719706be39aa7de9c?narHash=sha256-82koJGbd4Z2fkoKRahRrSQY/lHjrXuMvsyUC65%2BcphU%3D' (2025-08-06)
+  → 'git+https://github.com/nix-community/fenix?ref=refs/heads/main&rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1' (2025-08-06)
+• Updated input 'fenix/rust-analyzer-src':
+    'github:rust-lang/rust-analyzer/75436532df916b370552652b4df601273e518025?narHash=sha256-a%2BhFq6zFCDhGrW7yK9le4Do80dbQIaYS0ijpOY53i7A%3D' (2025-08-05)
+  → 'git+https://github.com/rust-lang/rust-analyzer?ref=refs/heads/master&rev=75436532df916b370552652b4df601273e518025&shallow=1' (2025-08-05)
+• Updated input 'nim-results':
+    'github:metacraft-labs/nim-results/84b23a838da9edb158c54e80590841f6b6fd3201?narHash=sha256-e4YB9yp4Od4BX/yiHS7p0yELitgExVnZcBwjWw0EZSo%3D' (2026-11-25)
+  → 'git+https://github.com/metacraft-labs/nim-results?ref=refs/heads/master&rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1' (2026-11-25)
+• Updated input 'nim-stew':
+    'github:metacraft-labs/nim-stew/dc32244eb18e35c20145330a179de38d64867c49?narHash=sha256-jU7Kf5o6O5kTpI%2BH%2BBBXoU1pZPlQqIknUTLzZFKHViw%3D' (2026-11-16)
+  → 'git+https://github.com/metacraft-labs/nim-stew?ref=refs/heads/master&rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1' (2026-11-16)
+• Updated input 'nixpkgs':
+    'github:NixOS/nixpkgs/687f05a9184cad4eaf905c48b63649e3a86f5433?narHash=sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg%3D' (2026-05-18)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1' (2026-05-18)
+• Updated input 'pre-commit-hooks':
+    'github:cachix/git-hooks.nix/16ec914f6fb6f599ce988427d9d94efddf25fe6d?narHash=sha256-wibppH3g/E2lxU43ZQHC5yA/7kIKLGxVEnsnVK1BtRg%3D' (2025-06-24)
+  → 'git+https://github.com/cachix/git-hooks.nix?ref=refs/heads/master&rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1' (2025-06-24)
+• Updated input 'pre-commit-hooks/flake-compat':
+    'github:edolstra/flake-compat/0f9255e01c2351cc7d116c072cb317785dd33b33?narHash=sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U%3D' (2023-10-04)
+  → 'git+https://github.com/edolstra/flake-compat?ref=refs/heads/master&rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1' (2023-10-04)
+• Updated input 'pre-commit-hooks/gitignore':
+    'github:hercules-ci/gitignore.nix/637db329424fd7e46cf4185293b9cc8c88c95394?narHash=sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs%3D' (2024-02-28)
+  → 'git+https://github.com/hercules-ci/gitignore.nix?ref=refs/heads/master&rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1' (2024-02-28)
+• Updated input 'pre-commit-hooks/nixpkgs':
+    'github:NixOS/nixpkgs/a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc?narHash=sha256-8AKquNnnSaJRXZxc5YmF/WfmxiHX6MMZZasRP6RRQkE%3D' (2024-11-05)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1' (2024-11-05)
+Preparing worktree (detached HEAD 93dbf69)
+HEAD is now at 93dbf69 Merge commit 'a775fdf0e70155b39001b6bc3243ba54f3854225' into claude/land-codetracer-ruby-recorder-3-recut
+scratch worktree /home/gate/precommit-wt: HEAD = base dd718f986019f8fb9d1cae0ca22cd4c72ea633a8, index = tree 12e15aa1683ea33dbdd70b4e84b7fc7af2060609 (merge 93dbf69718d138f3331ff927945bb7f7bd9b5bbb)
+staged paths (git diff --staged --name-status):
+M	gems/codetracer-pure-ruby-recorder/lib/codetracer/assignment_reconstructor.rb
+M	gems/codetracer-pure-ruby-recorder/lib/codetracer_pure_ruby_recorder.rb
+M	gems/codetracer-pure-ruby-recorder/lib/recorder.rb
+M	gems/codetracer-ruby-recorder/ext/native_tracer/src/lib.rs
+M	gems/codetracer-ruby-recorder/lib/codetracer_ruby_recorder.rb
+M	test/fixtures/blocks_procs_lambdas_trace.json
+M	test/fixtures/classes_trace.json
+A	test/programs/recorder_api_method_names.rb
+M	test/test_assignment_events.rb
+A	test/test_native_cli.rb
+A	test/test_native_span_api.rb
+A	test/test_native_value_encoding.rb
+M	test/test_pure_recorder_library.rb
+M	test/test_recorder_never_wedges.rb
+M	test/test_stdout_capture.rb
+M	test/test_tracer.rb
+staged ADDED paths (what both hooks act on):
+test/programs/recorder_api_method_names.rb
+test/test_native_cli.rb
+test/test_native_span_api.rb
+test/test_native_value_encoding.rb
+pre-commit binary (the one .git/hooks/pre-commit runs): /nix/store/j877rdwz6hk0b4sz4d2blayc35vl4k0d-pre-commit-4.0.1/bin/pre-commit
+pre-commit 4.0.1
+check for added large files..............................................Passed
+ban added .ct recordings.............................(no files to check)Skipped
+--- STEP 06 pre-commit hooks (.pre-commit-config.yaml) on the batch's changes, staged: scratch worktree at the merge commit, HEAD soft-reset to base: exit=0 duration=8s HEAD=93dbf69718d138f3331ff927945bb7f7bd9b5bbb finished=2026-12-11T20:21:10Z
+
+=== STEP 07 ci.yml nix-build 'Build native recorder package': nix build .#codetracer-ruby-recorder
+workdir: /home/user/recut-wt   HEAD: 93dbf69718d138f3331ff927945bb7f7bd9b5bbb   tree: 12e15aa1683ea33dbdd70b4e84b7fc7af2060609
+started: 2026-12-11T20:21:10Z   user: gate (uid 30033), login shell (bash -lc)   env: plain
+$ timeout 3600 nix build --out-link /home/gate/gcroots/recut-codetracer-ruby-recorder $(cat /home/gate/overrides.txt) --no-write-lock-file ".#codetracer-ruby-recorder" && ls -la /home/gate/gcroots/recut-codetracer-ruby-recorder/ && ls -R /home/gate/gcroots/recut-codetracer-ruby-recorder | head -40
+warning: not writing modified lock file of flake 'git+file:///home/user/recut-wt':
+• Updated input 'codetracer-trace-format':
+    'github:metacraft-labs/codetracer-trace-format/2f01e602e70f69a04675293f3fa0d5bad9f196a1?narHash=sha256-r%2BO8Jdc%2BFksNGVAGqVrE9oHIPiabW%2BWN1YNRUxtzZOY%3D' (2026-11-15)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format?ref=refs/heads/stable&rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1' (2026-11-15)
+• Updated input 'codetracer-trace-format-nim':
+    'github:metacraft-labs/codetracer-trace-format-nim/df5d2d021c5273b422e9757c18cf465101369961?narHash=sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc%3D' (2026-11-22)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format-nim?ref=refs/heads/dev&rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1' (2026-11-22)
+• Updated input 'fenix':
+    'github:nix-community/fenix/411d129fad840043f724f98719706be39aa7de9c?narHash=sha256-82koJGbd4Z2fkoKRahRrSQY/lHjrXuMvsyUC65%2BcphU%3D' (2025-08-06)
+  → 'git+https://github.com/nix-community/fenix?ref=refs/heads/main&rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1' (2025-08-06)
+• Updated input 'fenix/rust-analyzer-src':
+    'github:rust-lang/rust-analyzer/75436532df916b370552652b4df601273e518025?narHash=sha256-a%2BhFq6zFCDhGrW7yK9le4Do80dbQIaYS0ijpOY53i7A%3D' (2025-08-05)
+  → 'git+https://github.com/rust-lang/rust-analyzer?ref=refs/heads/master&rev=75436532df916b370552652b4df601273e518025&shallow=1' (2025-08-05)
+• Updated input 'nim-results':
+    'github:metacraft-labs/nim-results/84b23a838da9edb158c54e80590841f6b6fd3201?narHash=sha256-e4YB9yp4Od4BX/yiHS7p0yELitgExVnZcBwjWw0EZSo%3D' (2026-11-25)
+  → 'git+https://github.com/metacraft-labs/nim-results?ref=refs/heads/master&rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1' (2026-11-25)
+• Updated input 'nim-stew':
+    'github:metacraft-labs/nim-stew/dc32244eb18e35c20145330a179de38d64867c49?narHash=sha256-jU7Kf5o6O5kTpI%2BH%2BBBXoU1pZPlQqIknUTLzZFKHViw%3D' (2026-11-16)
+  → 'git+https://github.com/metacraft-labs/nim-stew?ref=refs/heads/master&rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1' (2026-11-16)
+• Updated input 'nixpkgs':
+    'github:NixOS/nixpkgs/687f05a9184cad4eaf905c48b63649e3a86f5433?narHash=sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg%3D' (2026-05-18)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1' (2026-05-18)
+• Updated input 'pre-commit-hooks':
+    'github:cachix/git-hooks.nix/16ec914f6fb6f599ce988427d9d94efddf25fe6d?narHash=sha256-wibppH3g/E2lxU43ZQHC5yA/7kIKLGxVEnsnVK1BtRg%3D' (2025-06-24)
+  → 'git+https://github.com/cachix/git-hooks.nix?ref=refs/heads/master&rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1' (2025-06-24)
+• Updated input 'pre-commit-hooks/flake-compat':
+    'github:edolstra/flake-compat/0f9255e01c2351cc7d116c072cb317785dd33b33?narHash=sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U%3D' (2023-10-04)
+  → 'git+https://github.com/edolstra/flake-compat?ref=refs/heads/master&rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1' (2023-10-04)
+• Updated input 'pre-commit-hooks/gitignore':
+    'github:hercules-ci/gitignore.nix/637db329424fd7e46cf4185293b9cc8c88c95394?narHash=sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs%3D' (2024-02-28)
+  → 'git+https://github.com/hercules-ci/gitignore.nix?ref=refs/heads/master&rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1' (2024-02-28)
+• Updated input 'pre-commit-hooks/nixpkgs':
+    'github:NixOS/nixpkgs/a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc?narHash=sha256-8AKquNnnSaJRXZxc5YmF/WfmxiHX6MMZZasRP6RRQkE%3D' (2024-11-05)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1' (2024-11-05)
+this derivation will be built:
+  /nix/store/bvm5l47xgwz1s3rpk38grh6bbdg2wys1-ruby-recorder-native-0.1.0-.drv
+building '/nix/store/bvm5l47xgwz1s3rpk38grh6bbdg2wys1-ruby-recorder-native-0.1.0-.drv'...
+total 336
+dr-xr-xr-x   4 root root     4096 Jan  1  1970 .
+drwxrwxr-t 659 root nixbld 327680 Dec 11 20:23 ..
+dr-xr-xr-x   2 root root     4096 Jan  1  1970 bin
+dr-xr-xr-x   5 root root     4096 Jan  1  1970 gems
+/home/gate/gcroots/recut-codetracer-ruby-recorder:
+bin
+gems
+
+/home/gate/gcroots/recut-codetracer-ruby-recorder/bin:
+codetracer-ruby-recorder
+
+/home/gate/gcroots/recut-codetracer-ruby-recorder/gems:
+bin
+ext
+lib
+
+/home/gate/gcroots/recut-codetracer-ruby-recorder/gems/bin:
+codetracer-ruby-recorder
+
+/home/gate/gcroots/recut-codetracer-ruby-recorder/gems/ext:
+native_tracer
+
+/home/gate/gcroots/recut-codetracer-ruby-recorder/gems/ext/native_tracer:
+target
+
+/home/gate/gcroots/recut-codetracer-ruby-recorder/gems/ext/native_tracer/target:
+release
+
+/home/gate/gcroots/recut-codetracer-ruby-recorder/gems/ext/native_tracer/target/release:
+codetracer_ruby_recorder.so
+libcodetracer_ruby_recorder.so
+
+/home/gate/gcroots/recut-codetracer-ruby-recorder/gems/lib:
+codetracer
+codetracer_ruby_recorder.rb
+
+/home/gate/gcroots/recut-codetracer-ruby-recorder/gems/lib/codetracer:
+kernel_patches.rb
+native.rb
+--- STEP 07 ci.yml nix-build 'Build native recorder package': nix build .#codetracer-ruby-recorder: exit=0 duration=112s HEAD=93dbf69718d138f3331ff927945bb7f7bd9b5bbb finished=2026-12-11T20:23:02Z
+
+=== STEP 08 ci.yml nix-build 'Build pure Ruby recorder package': nix build .#codetracer-pure-ruby-recorder
+workdir: /home/user/recut-wt   HEAD: 93dbf69718d138f3331ff927945bb7f7bd9b5bbb   tree: 12e15aa1683ea33dbdd70b4e84b7fc7af2060609
+started: 2026-12-11T20:23:02Z   user: gate (uid 30033), login shell (bash -lc)   env: plain
+$ timeout 1800 nix build --out-link /home/gate/gcroots/recut-codetracer-pure-ruby-recorder $(cat /home/gate/overrides.txt) --no-write-lock-file ".#codetracer-pure-ruby-recorder" && ls -la /home/gate/gcroots/recut-codetracer-pure-ruby-recorder/
+warning: not writing modified lock file of flake 'git+file:///home/user/recut-wt':
+• Updated input 'codetracer-trace-format':
+    'github:metacraft-labs/codetracer-trace-format/2f01e602e70f69a04675293f3fa0d5bad9f196a1?narHash=sha256-r%2BO8Jdc%2BFksNGVAGqVrE9oHIPiabW%2BWN1YNRUxtzZOY%3D' (2026-11-15)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format?ref=refs/heads/stable&rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1' (2026-11-15)
+• Updated input 'codetracer-trace-format-nim':
+    'github:metacraft-labs/codetracer-trace-format-nim/df5d2d021c5273b422e9757c18cf465101369961?narHash=sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc%3D' (2026-11-22)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format-nim?ref=refs/heads/dev&rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1' (2026-11-22)
+• Updated input 'fenix':
+    'github:nix-community/fenix/411d129fad840043f724f98719706be39aa7de9c?narHash=sha256-82koJGbd4Z2fkoKRahRrSQY/lHjrXuMvsyUC65%2BcphU%3D' (2025-08-06)
+  → 'git+https://github.com/nix-community/fenix?ref=refs/heads/main&rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1' (2025-08-06)
+• Updated input 'fenix/rust-analyzer-src':
+    'github:rust-lang/rust-analyzer/75436532df916b370552652b4df601273e518025?narHash=sha256-a%2BhFq6zFCDhGrW7yK9le4Do80dbQIaYS0ijpOY53i7A%3D' (2025-08-05)
+  → 'git+https://github.com/rust-lang/rust-analyzer?ref=refs/heads/master&rev=75436532df916b370552652b4df601273e518025&shallow=1' (2025-08-05)
+• Updated input 'nim-results':
+    'github:metacraft-labs/nim-results/84b23a838da9edb158c54e80590841f6b6fd3201?narHash=sha256-e4YB9yp4Od4BX/yiHS7p0yELitgExVnZcBwjWw0EZSo%3D' (2026-11-25)
+  → 'git+https://github.com/metacraft-labs/nim-results?ref=refs/heads/master&rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1' (2026-11-25)
+• Updated input 'nim-stew':
+    'github:metacraft-labs/nim-stew/dc32244eb18e35c20145330a179de38d64867c49?narHash=sha256-jU7Kf5o6O5kTpI%2BH%2BBBXoU1pZPlQqIknUTLzZFKHViw%3D' (2026-11-16)
+  → 'git+https://github.com/metacraft-labs/nim-stew?ref=refs/heads/master&rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1' (2026-11-16)
+• Updated input 'nixpkgs':
+    'github:NixOS/nixpkgs/687f05a9184cad4eaf905c48b63649e3a86f5433?narHash=sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg%3D' (2026-05-18)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1' (2026-05-18)
+• Updated input 'pre-commit-hooks':
+    'github:cachix/git-hooks.nix/16ec914f6fb6f599ce988427d9d94efddf25fe6d?narHash=sha256-wibppH3g/E2lxU43ZQHC5yA/7kIKLGxVEnsnVK1BtRg%3D' (2025-06-24)
+  → 'git+https://github.com/cachix/git-hooks.nix?ref=refs/heads/master&rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1' (2025-06-24)
+• Updated input 'pre-commit-hooks/flake-compat':
+    'github:edolstra/flake-compat/0f9255e01c2351cc7d116c072cb317785dd33b33?narHash=sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U%3D' (2023-10-04)
+  → 'git+https://github.com/edolstra/flake-compat?ref=refs/heads/master&rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1' (2023-10-04)
+• Updated input 'pre-commit-hooks/gitignore':
+    'github:hercules-ci/gitignore.nix/637db329424fd7e46cf4185293b9cc8c88c95394?narHash=sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs%3D' (2024-02-28)
+  → 'git+https://github.com/hercules-ci/gitignore.nix?ref=refs/heads/master&rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1' (2024-02-28)
+• Updated input 'pre-commit-hooks/nixpkgs':
+    'github:NixOS/nixpkgs/a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc?narHash=sha256-8AKquNnnSaJRXZxc5YmF/WfmxiHX6MMZZasRP6RRQkE%3D' (2024-11-05)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1' (2024-11-05)
+this derivation will be built:
+  /nix/store/ilr2jf1hjzlaq4iik70ngldpkd7h7gj5-ruby-recorder-pure-0.1.0-.drv
+building '/nix/store/ilr2jf1hjzlaq4iik70ngldpkd7h7gj5-ruby-recorder-pure-0.1.0-.drv'...
+total 336
+dr-xr-xr-x   4 root root     4096 Jan  1  1970 .
+drwxrwxr-t 660 root nixbld 327680 Dec 11 20:23 ..
+dr-xr-xr-x   2 root root     4096 Jan  1  1970 bin
+dr-xr-xr-x   4 root root     4096 Jan  1  1970 gems
+--- STEP 08 ci.yml nix-build 'Build pure Ruby recorder package': nix build .#codetracer-pure-ruby-recorder: exit=0 duration=8s HEAD=93dbf69718d138f3331ff927945bb7f7bd9b5bbb finished=2026-12-11T20:23:10Z
+
+=== STEP 09 Justfile test-dev-shell (tests/test_dev_shell_writes_nothing_elsewhere.sh)
+workdir: /home/user/recut-wt   HEAD: 93dbf69718d138f3331ff927945bb7f7bd9b5bbb   tree: 12e15aa1683ea33dbdd70b4e84b7fc7af2060609
+started: 2026-12-11T20:23:10Z   user: gate (uid 30033), login shell (bash -lc)   env: dev
+$ timeout 1800 just test-dev-shell
+warning: not writing modified lock file of flake 'git+file:///home/user/recut-wt':
+• Updated input 'codetracer-trace-format':
+    'github:metacraft-labs/codetracer-trace-format/2f01e602e70f69a04675293f3fa0d5bad9f196a1?narHash=sha256-r%2BO8Jdc%2BFksNGVAGqVrE9oHIPiabW%2BWN1YNRUxtzZOY%3D' (2026-11-15)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format?ref=refs/heads/stable&rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1' (2026-11-15)
+• Updated input 'codetracer-trace-format-nim':
+    'github:metacraft-labs/codetracer-trace-format-nim/df5d2d021c5273b422e9757c18cf465101369961?narHash=sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc%3D' (2026-11-22)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format-nim?ref=refs/heads/dev&rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1' (2026-11-22)
+• Updated input 'fenix':
+    'github:nix-community/fenix/411d129fad840043f724f98719706be39aa7de9c?narHash=sha256-82koJGbd4Z2fkoKRahRrSQY/lHjrXuMvsyUC65%2BcphU%3D' (2025-08-06)
+  → 'git+https://github.com/nix-community/fenix?ref=refs/heads/main&rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1' (2025-08-06)
+• Updated input 'fenix/rust-analyzer-src':
+    'github:rust-lang/rust-analyzer/75436532df916b370552652b4df601273e518025?narHash=sha256-a%2BhFq6zFCDhGrW7yK9le4Do80dbQIaYS0ijpOY53i7A%3D' (2025-08-05)
+  → 'git+https://github.com/rust-lang/rust-analyzer?ref=refs/heads/master&rev=75436532df916b370552652b4df601273e518025&shallow=1' (2025-08-05)
+• Updated input 'nim-results':
+    'github:metacraft-labs/nim-results/84b23a838da9edb158c54e80590841f6b6fd3201?narHash=sha256-e4YB9yp4Od4BX/yiHS7p0yELitgExVnZcBwjWw0EZSo%3D' (2026-11-25)
+  → 'git+https://github.com/metacraft-labs/nim-results?ref=refs/heads/master&rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1' (2026-11-25)
+• Updated input 'nim-stew':
+    'github:metacraft-labs/nim-stew/dc32244eb18e35c20145330a179de38d64867c49?narHash=sha256-jU7Kf5o6O5kTpI%2BH%2BBBXoU1pZPlQqIknUTLzZFKHViw%3D' (2026-11-16)
+  → 'git+https://github.com/metacraft-labs/nim-stew?ref=refs/heads/master&rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1' (2026-11-16)
+• Updated input 'nixpkgs':
+    'github:NixOS/nixpkgs/687f05a9184cad4eaf905c48b63649e3a86f5433?narHash=sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg%3D' (2026-05-18)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1' (2026-05-18)
+• Updated input 'pre-commit-hooks':
+    'github:cachix/git-hooks.nix/16ec914f6fb6f599ce988427d9d94efddf25fe6d?narHash=sha256-wibppH3g/E2lxU43ZQHC5yA/7kIKLGxVEnsnVK1BtRg%3D' (2025-06-24)
+  → 'git+https://github.com/cachix/git-hooks.nix?ref=refs/heads/master&rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1' (2025-06-24)
+• Updated input 'pre-commit-hooks/flake-compat':
+    'github:edolstra/flake-compat/0f9255e01c2351cc7d116c072cb317785dd33b33?narHash=sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U%3D' (2023-10-04)
+  → 'git+https://github.com/edolstra/flake-compat?ref=refs/heads/master&rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1' (2023-10-04)
+• Updated input 'pre-commit-hooks/gitignore':
+    'github:hercules-ci/gitignore.nix/637db329424fd7e46cf4185293b9cc8c88c95394?narHash=sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs%3D' (2024-02-28)
+  → 'git+https://github.com/hercules-ci/gitignore.nix?ref=refs/heads/master&rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1' (2024-02-28)
+• Updated input 'pre-commit-hooks/nixpkgs':
+    'github:NixOS/nixpkgs/a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc?narHash=sha256-8AKquNnnSaJRXZxc5YmF/WfmxiHX6MMZZasRP6RRQkE%3D' (2024-11-05)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1' (2024-11-05)
+bash tests/test_dev_shell_writes_nothing_elsewhere.sh
+PASS: entered from another repository the dev shell writes nothing there; from this one it installs its hooks
+--- STEP 09 Justfile test-dev-shell (tests/test_dev_shell_writes_nothing_elsewhere.sh): exit=0 duration=21s HEAD=93dbf69718d138f3331ff927945bb7f7bd9b5bbb finished=2026-12-11T20:23:31Z
+
+=== STEP 10 Justfile test-lint-nix (tests/test_lint_nix_requires_pinned_nixfmt.sh)
+workdir: /home/user/recut-wt   HEAD: 93dbf69718d138f3331ff927945bb7f7bd9b5bbb   tree: 12e15aa1683ea33dbdd70b4e84b7fc7af2060609
+started: 2026-12-11T20:23:31Z   user: gate (uid 30033), login shell (bash -lc)   env: dev
+$ timeout 1800 just test-lint-nix
+warning: not writing modified lock file of flake 'git+file:///home/user/recut-wt':
+• Updated input 'codetracer-trace-format':
+    'github:metacraft-labs/codetracer-trace-format/2f01e602e70f69a04675293f3fa0d5bad9f196a1?narHash=sha256-r%2BO8Jdc%2BFksNGVAGqVrE9oHIPiabW%2BWN1YNRUxtzZOY%3D' (2026-11-15)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format?ref=refs/heads/stable&rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1' (2026-11-15)
+• Updated input 'codetracer-trace-format-nim':
+    'github:metacraft-labs/codetracer-trace-format-nim/df5d2d021c5273b422e9757c18cf465101369961?narHash=sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc%3D' (2026-11-22)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format-nim?ref=refs/heads/dev&rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1' (2026-11-22)
+• Updated input 'fenix':
+    'github:nix-community/fenix/411d129fad840043f724f98719706be39aa7de9c?narHash=sha256-82koJGbd4Z2fkoKRahRrSQY/lHjrXuMvsyUC65%2BcphU%3D' (2025-08-06)
+  → 'git+https://github.com/nix-community/fenix?ref=refs/heads/main&rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1' (2025-08-06)
+• Updated input 'fenix/rust-analyzer-src':
+    'github:rust-lang/rust-analyzer/75436532df916b370552652b4df601273e518025?narHash=sha256-a%2BhFq6zFCDhGrW7yK9le4Do80dbQIaYS0ijpOY53i7A%3D' (2025-08-05)
+  → 'git+https://github.com/rust-lang/rust-analyzer?ref=refs/heads/master&rev=75436532df916b370552652b4df601273e518025&shallow=1' (2025-08-05)
+• Updated input 'nim-results':
+    'github:metacraft-labs/nim-results/84b23a838da9edb158c54e80590841f6b6fd3201?narHash=sha256-e4YB9yp4Od4BX/yiHS7p0yELitgExVnZcBwjWw0EZSo%3D' (2026-11-25)
+  → 'git+https://github.com/metacraft-labs/nim-results?ref=refs/heads/master&rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1' (2026-11-25)
+• Updated input 'nim-stew':
+    'github:metacraft-labs/nim-stew/dc32244eb18e35c20145330a179de38d64867c49?narHash=sha256-jU7Kf5o6O5kTpI%2BH%2BBBXoU1pZPlQqIknUTLzZFKHViw%3D' (2026-11-16)
+  → 'git+https://github.com/metacraft-labs/nim-stew?ref=refs/heads/master&rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1' (2026-11-16)
+• Updated input 'nixpkgs':
+    'github:NixOS/nixpkgs/687f05a9184cad4eaf905c48b63649e3a86f5433?narHash=sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg%3D' (2026-05-18)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1' (2026-05-18)
+• Updated input 'pre-commit-hooks':
+    'github:cachix/git-hooks.nix/16ec914f6fb6f599ce988427d9d94efddf25fe6d?narHash=sha256-wibppH3g/E2lxU43ZQHC5yA/7kIKLGxVEnsnVK1BtRg%3D' (2025-06-24)
+  → 'git+https://github.com/cachix/git-hooks.nix?ref=refs/heads/master&rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1' (2025-06-24)
+• Updated input 'pre-commit-hooks/flake-compat':
+    'github:edolstra/flake-compat/0f9255e01c2351cc7d116c072cb317785dd33b33?narHash=sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U%3D' (2023-10-04)
+  → 'git+https://github.com/edolstra/flake-compat?ref=refs/heads/master&rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1' (2023-10-04)
+• Updated input 'pre-commit-hooks/gitignore':
+    'github:hercules-ci/gitignore.nix/637db329424fd7e46cf4185293b9cc8c88c95394?narHash=sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs%3D' (2024-02-28)
+  → 'git+https://github.com/hercules-ci/gitignore.nix?ref=refs/heads/master&rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1' (2024-02-28)
+• Updated input 'pre-commit-hooks/nixpkgs':
+    'github:NixOS/nixpkgs/a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc?narHash=sha256-8AKquNnnSaJRXZxc5YmF/WfmxiHX6MMZZasRP6RRQkE%3D' (2024-11-05)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1' (2024-11-05)
+bash tests/test_lint_nix_requires_pinned_nixfmt.sh
+ok: lint-nix fails loudly without nixfmt
+ok: format-nix fails loudly without nixfmt
+ok: dev shell provides nixfmt
+command -v nixfmt >/dev/null || { echo "nixfmt not found: run inside the dev shell (nix develop)" >&2; exit 1; }
+find . -name '*.nix' -not -path './.git/*' -print0 | xargs -0 nixfmt --check
+ok: lint-nix passes in the dev shell
+--- STEP 10 Justfile test-lint-nix (tests/test_lint_nix_requires_pinned_nixfmt.sh): exit=0 duration=8s HEAD=93dbf69718d138f3331ff927945bb7f7bd9b5bbb finished=2026-12-11T20:23:39Z
+
+=== STEP 11 ci.yml benchmark 'Run benchmarks and generate report': just bench heavy_work reports/benchmark_report.svg
+workdir: /home/user/recut-wt   HEAD: 93dbf69718d138f3331ff927945bb7f7bd9b5bbb   tree: 12e15aa1683ea33dbdd70b4e84b7fc7af2060609
+started: 2026-12-11T20:23:39Z   user: gate (uid 30033), login shell (bash -lc)   env: dev
+$ timeout 2400 just bench heavy_work reports/benchmark_report.svg; rc=$?; ls -la reports/ 2>/dev/null; exit $rc
+warning: not writing modified lock file of flake 'git+file:///home/user/recut-wt':
+• Updated input 'codetracer-trace-format':
+    'github:metacraft-labs/codetracer-trace-format/2f01e602e70f69a04675293f3fa0d5bad9f196a1?narHash=sha256-r%2BO8Jdc%2BFksNGVAGqVrE9oHIPiabW%2BWN1YNRUxtzZOY%3D' (2026-11-15)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format?ref=refs/heads/stable&rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1' (2026-11-15)
+• Updated input 'codetracer-trace-format-nim':
+    'github:metacraft-labs/codetracer-trace-format-nim/df5d2d021c5273b422e9757c18cf465101369961?narHash=sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc%3D' (2026-11-22)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format-nim?ref=refs/heads/dev&rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1' (2026-11-22)
+• Updated input 'fenix':
+    'github:nix-community/fenix/411d129fad840043f724f98719706be39aa7de9c?narHash=sha256-82koJGbd4Z2fkoKRahRrSQY/lHjrXuMvsyUC65%2BcphU%3D' (2025-08-06)
+  → 'git+https://github.com/nix-community/fenix?ref=refs/heads/main&rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1' (2025-08-06)
+• Updated input 'fenix/rust-analyzer-src':
+    'github:rust-lang/rust-analyzer/75436532df916b370552652b4df601273e518025?narHash=sha256-a%2BhFq6zFCDhGrW7yK9le4Do80dbQIaYS0ijpOY53i7A%3D' (2025-08-05)
+  → 'git+https://github.com/rust-lang/rust-analyzer?ref=refs/heads/master&rev=75436532df916b370552652b4df601273e518025&shallow=1' (2025-08-05)
+• Updated input 'nim-results':
+    'github:metacraft-labs/nim-results/84b23a838da9edb158c54e80590841f6b6fd3201?narHash=sha256-e4YB9yp4Od4BX/yiHS7p0yELitgExVnZcBwjWw0EZSo%3D' (2026-11-25)
+  → 'git+https://github.com/metacraft-labs/nim-results?ref=refs/heads/master&rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1' (2026-11-25)
+• Updated input 'nim-stew':
+    'github:metacraft-labs/nim-stew/dc32244eb18e35c20145330a179de38d64867c49?narHash=sha256-jU7Kf5o6O5kTpI%2BH%2BBBXoU1pZPlQqIknUTLzZFKHViw%3D' (2026-11-16)
+  → 'git+https://github.com/metacraft-labs/nim-stew?ref=refs/heads/master&rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1' (2026-11-16)
+• Updated input 'nixpkgs':
+    'github:NixOS/nixpkgs/687f05a9184cad4eaf905c48b63649e3a86f5433?narHash=sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg%3D' (2026-05-18)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1' (2026-05-18)
+• Updated input 'pre-commit-hooks':
+    'github:cachix/git-hooks.nix/16ec914f6fb6f599ce988427d9d94efddf25fe6d?narHash=sha256-wibppH3g/E2lxU43ZQHC5yA/7kIKLGxVEnsnVK1BtRg%3D' (2025-06-24)
+  → 'git+https://github.com/cachix/git-hooks.nix?ref=refs/heads/master&rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1' (2025-06-24)
+• Updated input 'pre-commit-hooks/flake-compat':
+    'github:edolstra/flake-compat/0f9255e01c2351cc7d116c072cb317785dd33b33?narHash=sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U%3D' (2023-10-04)
+  → 'git+https://github.com/edolstra/flake-compat?ref=refs/heads/master&rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1' (2023-10-04)
+• Updated input 'pre-commit-hooks/gitignore':
+    'github:hercules-ci/gitignore.nix/637db329424fd7e46cf4185293b9cc8c88c95394?narHash=sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs%3D' (2024-02-28)
+  → 'git+https://github.com/hercules-ci/gitignore.nix?ref=refs/heads/master&rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1' (2024-02-28)
+• Updated input 'pre-commit-hooks/nixpkgs':
+    'github:NixOS/nixpkgs/a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc?narHash=sha256-8AKquNnnSaJRXZxc5YmF/WfmxiHX6MMZZasRP6RRQkE%3D' (2024-11-05)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1' (2024-11-05)
+ruby test/benchmarks/run_benchmarks.rb 'heavy_work' --write-report=reports/benchmark_report.svg
+total 12
+drwxr-xr-x  2 gate gate 4096 Dec 11 20:24 .
+drwxr-xr-x 16 gate gate 4096 Dec 11 20:24 ..
+-rw-r--r--  1 gate gate 1109 Dec 11 20:24 benchmark_report.svg
+--- STEP 11 ci.yml benchmark 'Run benchmarks and generate report': just bench heavy_work reports/benchmark_report.svg: exit=0 duration=29s HEAD=93dbf69718d138f3331ff927945bb7f7bd9b5bbb finished=2026-12-11T20:24:08Z
+
+=== STEP 12 flake.nix checks.x86_64-linux.pre-commit-check (nix flake check's only check; hook 'lint' = just lint, in the Nix sandbox)
+workdir: /home/user/recut-wt   HEAD: 93dbf69718d138f3331ff927945bb7f7bd9b5bbb   tree: 12e15aa1683ea33dbdd70b4e84b7fc7af2060609
+started: 2026-12-11T20:24:08Z   user: gate (uid 30033), login shell (bash -lc)   env: plain
+$ timeout 1800 nix build --no-link -L $(cat /home/gate/overrides.txt) --no-write-lock-file ".#checks.x86_64-linux.pre-commit-check"
+warning: not writing modified lock file of flake 'git+file:///home/user/recut-wt':
+• Updated input 'codetracer-trace-format':
+    'github:metacraft-labs/codetracer-trace-format/2f01e602e70f69a04675293f3fa0d5bad9f196a1?narHash=sha256-r%2BO8Jdc%2BFksNGVAGqVrE9oHIPiabW%2BWN1YNRUxtzZOY%3D' (2026-11-15)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format?ref=refs/heads/stable&rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1' (2026-11-15)
+• Updated input 'codetracer-trace-format-nim':
+    'github:metacraft-labs/codetracer-trace-format-nim/df5d2d021c5273b422e9757c18cf465101369961?narHash=sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc%3D' (2026-11-22)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format-nim?ref=refs/heads/dev&rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1' (2026-11-22)
+• Updated input 'fenix':
+    'github:nix-community/fenix/411d129fad840043f724f98719706be39aa7de9c?narHash=sha256-82koJGbd4Z2fkoKRahRrSQY/lHjrXuMvsyUC65%2BcphU%3D' (2025-08-06)
+  → 'git+https://github.com/nix-community/fenix?ref=refs/heads/main&rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1' (2025-08-06)
+• Updated input 'fenix/rust-analyzer-src':
+    'github:rust-lang/rust-analyzer/75436532df916b370552652b4df601273e518025?narHash=sha256-a%2BhFq6zFCDhGrW7yK9le4Do80dbQIaYS0ijpOY53i7A%3D' (2025-08-05)
+  → 'git+https://github.com/rust-lang/rust-analyzer?ref=refs/heads/master&rev=75436532df916b370552652b4df601273e518025&shallow=1' (2025-08-05)
+• Updated input 'nim-results':
+    'github:metacraft-labs/nim-results/84b23a838da9edb158c54e80590841f6b6fd3201?narHash=sha256-e4YB9yp4Od4BX/yiHS7p0yELitgExVnZcBwjWw0EZSo%3D' (2026-11-25)
+  → 'git+https://github.com/metacraft-labs/nim-results?ref=refs/heads/master&rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1' (2026-11-25)
+• Updated input 'nim-stew':
+    'github:metacraft-labs/nim-stew/dc32244eb18e35c20145330a179de38d64867c49?narHash=sha256-jU7Kf5o6O5kTpI%2BH%2BBBXoU1pZPlQqIknUTLzZFKHViw%3D' (2026-11-16)
+  → 'git+https://github.com/metacraft-labs/nim-stew?ref=refs/heads/master&rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1' (2026-11-16)
+• Updated input 'nixpkgs':
+    'github:NixOS/nixpkgs/687f05a9184cad4eaf905c48b63649e3a86f5433?narHash=sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg%3D' (2026-05-18)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1' (2026-05-18)
+• Updated input 'pre-commit-hooks':
+    'github:cachix/git-hooks.nix/16ec914f6fb6f599ce988427d9d94efddf25fe6d?narHash=sha256-wibppH3g/E2lxU43ZQHC5yA/7kIKLGxVEnsnVK1BtRg%3D' (2025-06-24)
+  → 'git+https://github.com/cachix/git-hooks.nix?ref=refs/heads/master&rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1' (2025-06-24)
+• Updated input 'pre-commit-hooks/flake-compat':
+    'github:edolstra/flake-compat/0f9255e01c2351cc7d116c072cb317785dd33b33?narHash=sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U%3D' (2023-10-04)
+  → 'git+https://github.com/edolstra/flake-compat?ref=refs/heads/master&rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1' (2023-10-04)
+• Updated input 'pre-commit-hooks/gitignore':
+    'github:hercules-ci/gitignore.nix/637db329424fd7e46cf4185293b9cc8c88c95394?narHash=sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs%3D' (2024-02-28)
+  → 'git+https://github.com/hercules-ci/gitignore.nix?ref=refs/heads/master&rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1' (2024-02-28)
+• Updated input 'pre-commit-hooks/nixpkgs':
+    'github:NixOS/nixpkgs/a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc?narHash=sha256-8AKquNnnSaJRXZxc5YmF/WfmxiHX6MMZZasRP6RRQkE%3D' (2024-11-05)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1' (2024-11-05)
+this derivation will be built:
+  /nix/store/1n6lai8pszwrkyfah2q1mws9yfiy6ayj-pre-commit-run.drv
+building '/nix/store/1n6lai8pszwrkyfah2q1mws9yfiy6ayj-pre-commit-run.drv'...
+pre-commit-run> Running phase: unpackPhase
+pre-commit-run> unpacking source archive /nix/store/3cw7nb65xqq3mdbbmzby6wl09kmxjm3b-b55f9xr9alnr50sbkyl3hdg7ms2x8sl2-source
+pre-commit-run> source root is b55f9xr9alnr50sbkyl3hdg7ms2x8sl2-source
+pre-commit-run> Running phase: patchPhase
+pre-commit-run> Running phase: updateAutotoolsGnuConfigScriptsPhase
+pre-commit-run> Running phase: configurePhase
+pre-commit-run> no configure script, doing nothing
+pre-commit-run> Running phase: buildPhase
+pre-commit-run> Running: $ pre-commit run --all-files
+pre-commit-run> Lint.....................................................................Failed
+pre-commit-run> - hook id: lint
+pre-commit-run> - exit code: 1
+pre-commit-run> 
+pre-commit-run> Executable `just` not found
+pre-commit-run> 
+error: Cannot build '/nix/store/1n6lai8pszwrkyfah2q1mws9yfiy6ayj-pre-commit-run.drv'.
+       Reason: builder failed with exit code 1.
+       Output paths:
+         /nix/store/4fybdivswz3782y3j5lk91f01lhr8rp0-pre-commit-run
+       Last 15 log lines:
+       > Running phase: unpackPhase
+       > unpacking source archive /nix/store/3cw7nb65xqq3mdbbmzby6wl09kmxjm3b-b55f9xr9alnr50sbkyl3hdg7ms2x8sl2-source
+       > source root is b55f9xr9alnr50sbkyl3hdg7ms2x8sl2-source
+       > Running phase: patchPhase
+       > Running phase: updateAutotoolsGnuConfigScriptsPhase
+       > Running phase: configurePhase
+       > no configure script, doing nothing
+       > Running phase: buildPhase
+       > Running: $ pre-commit run --all-files
+       > Lint.....................................................................Failed
+       > - hook id: lint
+       > - exit code: 1
+       >
+       > Executable `just` not found
+       >
+       For full logs, run:
+         nix log /nix/store/1n6lai8pszwrkyfah2q1mws9yfiy6ayj-pre-commit-run.drv
+--- STEP 12 flake.nix checks.x86_64-linux.pre-commit-check (nix flake check's only check; hook 'lint' = just lint, in the Nix sandbox): exit=1 duration=12s HEAD=93dbf69718d138f3331ff927945bb7f7bd9b5bbb finished=2026-12-11T20:24:20Z
+
+=== GATE (re-cut, merged tree) finished 2026-12-11T20:24:20Z
+git rev-parse HEAD at end: 93dbf69718d138f3331ff927945bb7f7bd9b5bbb
+git status --porcelain at end (tracked changes must be empty): []
+
+################################################################################################
+=== FULL OUTPUT: DIAGNOSIS D1 (merged commit, clean checkout; not a gate step)
+
+=== STEP D1 diagnosis: just lint-ruby in a fresh worktree of the merge commit (test/tmp absent), then the same after the merged suite's scratch dir is copied in
+workdir: /home/user/recut-wt   HEAD: 93dbf69718d138f3331ff927945bb7f7bd9b5bbb   tree: 12e15aa1683ea33dbdd70b4e84b7fc7af2060609
+started: 2026-12-11T20:24:20Z   user: gate (uid 30033), login shell (bash -lc)   env: dev
+$ timeout 900 set -uo pipefail
+wt=/home/gate/lint-clean-wt
+rm -rf "$wt"; git worktree prune
+git worktree add --detach "$wt" 93dbf69718d138f3331ff927945bb7f7bd9b5bbb >/dev/null || exit 90
+cd "$wt"
+echo "fresh worktree $wt at $(git rev-parse HEAD), tree $(git rev-parse 'HEAD^{tree}'); test/tmp present: $(test -e test/tmp && echo yes || echo no)"
+echo '--- just lint-ruby (clean checkout):'
+just lint-ruby; rc1=$?
+echo "--- clean checkout: exit=$rc1"
+mkdir -p test/tmp && cp -r /home/user/recut-wt/test/tmp/assignment_events test/tmp/
+echo "--- copied in: $(ls test/tmp/assignment_events | tr '\n' ' ')"
+echo '--- just lint-ruby (same checkout + test/tmp/assignment_events as step 04 left it):'
+just lint-ruby; rc2=$?
+echo "--- with test/tmp/assignment_events: exit=$rc2"
+cd /home/user/recut-wt; git worktree remove --force "$wt"; git worktree prune
+exit $rc1
+warning: not writing modified lock file of flake 'git+file:///home/user/recut-wt':
+• Updated input 'codetracer-trace-format':
+    'github:metacraft-labs/codetracer-trace-format/2f01e602e70f69a04675293f3fa0d5bad9f196a1?narHash=sha256-r%2BO8Jdc%2BFksNGVAGqVrE9oHIPiabW%2BWN1YNRUxtzZOY%3D' (2026-11-15)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format?ref=refs/heads/stable&rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1' (2026-11-15)
+• Updated input 'codetracer-trace-format-nim':
+    'github:metacraft-labs/codetracer-trace-format-nim/df5d2d021c5273b422e9757c18cf465101369961?narHash=sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc%3D' (2026-11-22)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format-nim?ref=refs/heads/dev&rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1' (2026-11-22)
+• Updated input 'fenix':
+    'github:nix-community/fenix/411d129fad840043f724f98719706be39aa7de9c?narHash=sha256-82koJGbd4Z2fkoKRahRrSQY/lHjrXuMvsyUC65%2BcphU%3D' (2025-08-06)
+  → 'git+https://github.com/nix-community/fenix?ref=refs/heads/main&rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1' (2025-08-06)
+• Updated input 'fenix/rust-analyzer-src':
+    'github:rust-lang/rust-analyzer/75436532df916b370552652b4df601273e518025?narHash=sha256-a%2BhFq6zFCDhGrW7yK9le4Do80dbQIaYS0ijpOY53i7A%3D' (2025-08-05)
+  → 'git+https://github.com/rust-lang/rust-analyzer?ref=refs/heads/master&rev=75436532df916b370552652b4df601273e518025&shallow=1' (2025-08-05)
+• Updated input 'nim-results':
+    'github:metacraft-labs/nim-results/84b23a838da9edb158c54e80590841f6b6fd3201?narHash=sha256-e4YB9yp4Od4BX/yiHS7p0yELitgExVnZcBwjWw0EZSo%3D' (2026-11-25)
+  → 'git+https://github.com/metacraft-labs/nim-results?ref=refs/heads/master&rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1' (2026-11-25)
+• Updated input 'nim-stew':
+    'github:metacraft-labs/nim-stew/dc32244eb18e35c20145330a179de38d64867c49?narHash=sha256-jU7Kf5o6O5kTpI%2BH%2BBBXoU1pZPlQqIknUTLzZFKHViw%3D' (2026-11-16)
+  → 'git+https://github.com/metacraft-labs/nim-stew?ref=refs/heads/master&rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1' (2026-11-16)
+• Updated input 'nixpkgs':
+    'github:NixOS/nixpkgs/687f05a9184cad4eaf905c48b63649e3a86f5433?narHash=sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg%3D' (2026-05-18)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1' (2026-05-18)
+• Updated input 'pre-commit-hooks':
+    'github:cachix/git-hooks.nix/16ec914f6fb6f599ce988427d9d94efddf25fe6d?narHash=sha256-wibppH3g/E2lxU43ZQHC5yA/7kIKLGxVEnsnVK1BtRg%3D' (2025-06-24)
+  → 'git+https://github.com/cachix/git-hooks.nix?ref=refs/heads/master&rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1' (2025-06-24)
+• Updated input 'pre-commit-hooks/flake-compat':
+    'github:edolstra/flake-compat/0f9255e01c2351cc7d116c072cb317785dd33b33?narHash=sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U%3D' (2023-10-04)
+  → 'git+https://github.com/edolstra/flake-compat?ref=refs/heads/master&rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1' (2023-10-04)
+• Updated input 'pre-commit-hooks/gitignore':
+    'github:hercules-ci/gitignore.nix/637db329424fd7e46cf4185293b9cc8c88c95394?narHash=sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs%3D' (2024-02-28)
+  → 'git+https://github.com/hercules-ci/gitignore.nix?ref=refs/heads/master&rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1' (2024-02-28)
+• Updated input 'pre-commit-hooks/nixpkgs':
+    'github:NixOS/nixpkgs/a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc?narHash=sha256-8AKquNnnSaJRXZxc5YmF/WfmxiHX6MMZZasRP6RRQkE%3D' (2024-11-05)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1' (2024-11-05)
+Preparing worktree (detached HEAD 93dbf69)
+fresh worktree /home/gate/lint-clean-wt at 93dbf69718d138f3331ff927945bb7f7bd9b5bbb, tree 12e15aa1683ea33dbdd70b4e84b7fc7af2060609; test/tmp present: no
+--- just lint-ruby (clean checkout):
+if command -v bundle >/dev/null && bundle exec rubocop -v >/dev/null 2>&1; then bundle exec rubocop; else echo "rubocop not available; skipping"; fi
+Inspecting 75 files
+...........................................................................
+
+75 files inspected, no offenses detected
+--- clean checkout: exit=0
+--- copied in: block_arg block_arg.rb chain chain.rb class_body_then_method class_body_then_method.rb comments_semicolons comments_semicolons.rb compound compound.rb field_access field_access.rb function_return function_return.rb function_return_per_call function_return_per_call.rb index_access index_access.rb literals literals.rb local_copy local_copy.rb per_call_binding per_call_binding.rb raising_equality raising_equality.rb rebinding rebinding.rb repeated_parameter repeated_parameter.rb simple_needs_local simple_needs_local.rb trailing_comma trailing_comma.rb 
+--- just lint-ruby (same checkout + test/tmp/assignment_events as step 04 left it):
+if command -v bundle >/dev/null && bundle exec rubocop -v >/dev/null 2>&1; then bundle exec rubocop; else echo "rubocop not available; skipping"; fi
+Inspecting 92 files
+............................................................................W......W..WW....
+
+Offenses:
+
+test/tmp/assignment_events/class_body_then_method.rb:3:3: W: [Correctable] Lint/UselessAssignment: Useless assignment to variable - copy.
+  copy = value
+  ^^^^
+test/tmp/assignment_events/literals.rb:9:1: W: [Correctable] Lint/UselessAssignment: Useless assignment to variable - nil_value. Did you mean int_value?
+nil_value = 1
+^^^^^^^^^
+test/tmp/assignment_events/raising_equality.rb:6:1: W: [Correctable] Lint/UselessAssignment: Useless assignment to variable - item.
+item = Touchy.new
+^^^^
+test/tmp/assignment_events/rebinding.rb:1:1: W: [Correctable] Lint/UselessAssignment: Useless assignment to variable - counter.
+counter = 1
+^^^^^^^
+test/tmp/assignment_events/rebinding.rb:2:1: W: [Correctable] Lint/UselessAssignment: Useless assignment to variable - counter.
+counter = 2
+^^^^^^^
+
+92 files inspected, 5 offenses detected, 5 offenses autocorrectable
+error: Recipe `lint-ruby` failed on line 111 with exit code 1
+--- with test/tmp/assignment_events: exit=1
+--- STEP D1 diagnosis: just lint-ruby in a fresh worktree of the merge commit (test/tmp absent), then the same after the merged suite's scratch dir is copied in: exit=0 duration=12s HEAD=93dbf69718d138f3331ff927945bb7f7bd9b5bbb finished=2026-12-11T20:24:32Z
+
+################################################################################################
+=== FULL OUTPUT: BASE TIP (dd718f986019f8fb9d1cae0ca22cd4c72ea633a8) for the BASE COMPARISON
+=== BASE RUN started 2026-12-11T20:24:32Z: fresh worktree /home/user/base2-wt at dd718f986019f8fb9d1cae0ca22cd4c72ea633a8 (test/tmp present: no); same dev shell (evaluated from /home/user/base2-wt), same siblings, same ct-print (../codetracer-trace-format-nim/ct-print, built by step 02). Merged steps that failed: [05 12 ]
+
+=== STEP B01 base: bundle install
+workdir: /home/user/base2-wt   HEAD: dd718f986019f8fb9d1cae0ca22cd4c72ea633a8   tree: 650fed1e7042c1f05c972eaf30d0be94930095a7
+started: 2026-12-11T20:24:32Z   user: gate (uid 30033), login shell (bash -lc)   env: dev
+$ timeout 900 bundle install
+warning: not writing modified lock file of flake 'git+file:///home/user/base2-wt':
+• Updated input 'codetracer-trace-format':
+    'github:metacraft-labs/codetracer-trace-format/2f01e602e70f69a04675293f3fa0d5bad9f196a1?narHash=sha256-r%2BO8Jdc%2BFksNGVAGqVrE9oHIPiabW%2BWN1YNRUxtzZOY%3D' (2026-11-15)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format?ref=refs/heads/stable&rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1' (2026-11-15)
+• Updated input 'codetracer-trace-format-nim':
+    'github:metacraft-labs/codetracer-trace-format-nim/df5d2d021c5273b422e9757c18cf465101369961?narHash=sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc%3D' (2026-11-22)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format-nim?ref=refs/heads/dev&rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1' (2026-11-22)
+• Updated input 'fenix':
+    'github:nix-community/fenix/411d129fad840043f724f98719706be39aa7de9c?narHash=sha256-82koJGbd4Z2fkoKRahRrSQY/lHjrXuMvsyUC65%2BcphU%3D' (2025-08-06)
+  → 'git+https://github.com/nix-community/fenix?ref=refs/heads/main&rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1' (2025-08-06)
+• Updated input 'fenix/rust-analyzer-src':
+    'github:rust-lang/rust-analyzer/75436532df916b370552652b4df601273e518025?narHash=sha256-a%2BhFq6zFCDhGrW7yK9le4Do80dbQIaYS0ijpOY53i7A%3D' (2025-08-05)
+  → 'git+https://github.com/rust-lang/rust-analyzer?ref=refs/heads/master&rev=75436532df916b370552652b4df601273e518025&shallow=1' (2025-08-05)
+• Updated input 'nim-results':
+    'github:metacraft-labs/nim-results/84b23a838da9edb158c54e80590841f6b6fd3201?narHash=sha256-e4YB9yp4Od4BX/yiHS7p0yELitgExVnZcBwjWw0EZSo%3D' (2026-11-25)
+  → 'git+https://github.com/metacraft-labs/nim-results?ref=refs/heads/master&rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1' (2026-11-25)
+• Updated input 'nim-stew':
+    'github:metacraft-labs/nim-stew/dc32244eb18e35c20145330a179de38d64867c49?narHash=sha256-jU7Kf5o6O5kTpI%2BH%2BBBXoU1pZPlQqIknUTLzZFKHViw%3D' (2026-11-16)
+  → 'git+https://github.com/metacraft-labs/nim-stew?ref=refs/heads/master&rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1' (2026-11-16)
+• Updated input 'nixpkgs':
+    'github:NixOS/nixpkgs/687f05a9184cad4eaf905c48b63649e3a86f5433?narHash=sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg%3D' (2026-05-18)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1' (2026-05-18)
+• Updated input 'pre-commit-hooks':
+    'github:cachix/git-hooks.nix/16ec914f6fb6f599ce988427d9d94efddf25fe6d?narHash=sha256-wibppH3g/E2lxU43ZQHC5yA/7kIKLGxVEnsnVK1BtRg%3D' (2025-06-24)
+  → 'git+https://github.com/cachix/git-hooks.nix?ref=refs/heads/master&rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1' (2025-06-24)
+• Updated input 'pre-commit-hooks/flake-compat':
+    'github:edolstra/flake-compat/0f9255e01c2351cc7d116c072cb317785dd33b33?narHash=sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U%3D' (2023-10-04)
+  → 'git+https://github.com/edolstra/flake-compat?ref=refs/heads/master&rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1' (2023-10-04)
+• Updated input 'pre-commit-hooks/gitignore':
+    'github:hercules-ci/gitignore.nix/637db329424fd7e46cf4185293b9cc8c88c95394?narHash=sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs%3D' (2024-02-28)
+  → 'git+https://github.com/hercules-ci/gitignore.nix?ref=refs/heads/master&rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1' (2024-02-28)
+• Updated input 'pre-commit-hooks/nixpkgs':
+    'github:NixOS/nixpkgs/a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc?narHash=sha256-8AKquNnnSaJRXZxc5YmF/WfmxiHX6MMZZasRP6RRQkE%3D' (2024-11-05)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1' (2024-11-05)
+Bundle complete! 4 Gemfile dependencies, 20 gems now installed.
+Use `bundle info [gemname]` to see where a bundled gem is installed.
+--- STEP B01 base: bundle install: exit=0 duration=12s HEAD=dd718f986019f8fb9d1cae0ca22cd4c72ea633a8 finished=2026-12-11T20:24:44Z
+
+=== STEP B03 base: just build-extension
+workdir: /home/user/base2-wt   HEAD: dd718f986019f8fb9d1cae0ca22cd4c72ea633a8   tree: 650fed1e7042c1f05c972eaf30d0be94930095a7
+started: 2026-12-11T20:24:44Z   user: gate (uid 30033), login shell (bash -lc)   env: dev
+$ timeout 2700 just build-extension
+warning: not writing modified lock file of flake 'git+file:///home/user/base2-wt':
+• Updated input 'codetracer-trace-format':
+    'github:metacraft-labs/codetracer-trace-format/2f01e602e70f69a04675293f3fa0d5bad9f196a1?narHash=sha256-r%2BO8Jdc%2BFksNGVAGqVrE9oHIPiabW%2BWN1YNRUxtzZOY%3D' (2026-11-15)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format?ref=refs/heads/stable&rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1' (2026-11-15)
+• Updated input 'codetracer-trace-format-nim':
+    'github:metacraft-labs/codetracer-trace-format-nim/df5d2d021c5273b422e9757c18cf465101369961?narHash=sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc%3D' (2026-11-22)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format-nim?ref=refs/heads/dev&rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1' (2026-11-22)
+• Updated input 'fenix':
+    'github:nix-community/fenix/411d129fad840043f724f98719706be39aa7de9c?narHash=sha256-82koJGbd4Z2fkoKRahRrSQY/lHjrXuMvsyUC65%2BcphU%3D' (2025-08-06)
+  → 'git+https://github.com/nix-community/fenix?ref=refs/heads/main&rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1' (2025-08-06)
+• Updated input 'fenix/rust-analyzer-src':
+    'github:rust-lang/rust-analyzer/75436532df916b370552652b4df601273e518025?narHash=sha256-a%2BhFq6zFCDhGrW7yK9le4Do80dbQIaYS0ijpOY53i7A%3D' (2025-08-05)
+  → 'git+https://github.com/rust-lang/rust-analyzer?ref=refs/heads/master&rev=75436532df916b370552652b4df601273e518025&shallow=1' (2025-08-05)
+• Updated input 'nim-results':
+    'github:metacraft-labs/nim-results/84b23a838da9edb158c54e80590841f6b6fd3201?narHash=sha256-e4YB9yp4Od4BX/yiHS7p0yELitgExVnZcBwjWw0EZSo%3D' (2026-11-25)
+  → 'git+https://github.com/metacraft-labs/nim-results?ref=refs/heads/master&rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1' (2026-11-25)
+• Updated input 'nim-stew':
+    'github:metacraft-labs/nim-stew/dc32244eb18e35c20145330a179de38d64867c49?narHash=sha256-jU7Kf5o6O5kTpI%2BH%2BBBXoU1pZPlQqIknUTLzZFKHViw%3D' (2026-11-16)
+  → 'git+https://github.com/metacraft-labs/nim-stew?ref=refs/heads/master&rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1' (2026-11-16)
+• Updated input 'nixpkgs':
+    'github:NixOS/nixpkgs/687f05a9184cad4eaf905c48b63649e3a86f5433?narHash=sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg%3D' (2026-05-18)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1' (2026-05-18)
+• Updated input 'pre-commit-hooks':
+    'github:cachix/git-hooks.nix/16ec914f6fb6f599ce988427d9d94efddf25fe6d?narHash=sha256-wibppH3g/E2lxU43ZQHC5yA/7kIKLGxVEnsnVK1BtRg%3D' (2025-06-24)
+  → 'git+https://github.com/cachix/git-hooks.nix?ref=refs/heads/master&rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1' (2025-06-24)
+• Updated input 'pre-commit-hooks/flake-compat':
+    'github:edolstra/flake-compat/0f9255e01c2351cc7d116c072cb317785dd33b33?narHash=sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U%3D' (2023-10-04)
+  → 'git+https://github.com/edolstra/flake-compat?ref=refs/heads/master&rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1' (2023-10-04)
+• Updated input 'pre-commit-hooks/gitignore':
+    'github:hercules-ci/gitignore.nix/637db329424fd7e46cf4185293b9cc8c88c95394?narHash=sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs%3D' (2024-02-28)
+  → 'git+https://github.com/hercules-ci/gitignore.nix?ref=refs/heads/master&rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1' (2024-02-28)
+• Updated input 'pre-commit-hooks/nixpkgs':
+    'github:NixOS/nixpkgs/a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc?narHash=sha256-8AKquNnnSaJRXZxc5YmF/WfmxiHX6MMZZasRP6RRQkE%3D' (2024-11-05)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1' (2024-11-05)
+cargo build  --release --target-dir gems/codetracer-ruby-recorder/ext/native_tracer/target --manifest-path gems/codetracer-ruby-recorder/ext/native_tracer/Cargo.toml
+   Compiling proc-macro2 v1.0.106
+   Compiling quote v1.0.45
+   Compiling unicode-ident v1.0.24
+   Compiling libc v0.2.186
+   Compiling shlex v1.3.0
+   Compiling find-msvc-tools v0.1.9
+   Compiling cfg-if v1.0.4
+   Compiling stable_deref_trait v1.2.1
+   Compiling serde_core v1.0.228
+   Compiling memchr v2.8.0
+   Compiling syn v2.0.117
+   Compiling jobserver v0.1.34
+   Compiling cc v1.2.62
+   Compiling glob v0.3.3
+   Compiling clang-sys v1.8.1
+   Compiling pkg-config v0.3.33
+   Compiling serde v1.0.228
+   Compiling writeable v0.6.3
+   Compiling litemap v0.8.2
+   Compiling aho-corasick v1.1.4
+   Compiling zstd-sys v2.0.16+zstd.1.5.7
+   Compiling icu_normalizer_data v2.2.0
+   Compiling minimal-lexical v0.2.1
+   Compiling regex-syntax v0.8.10
+   Compiling zmij v1.0.21
+   Compiling version_check v0.9.5
+   Compiling icu_properties_data v2.2.0
+   Compiling synstructure v0.13.2
+   Compiling utf8_iter v1.0.4
+   Compiling libloading v0.8.9
+   Compiling generic-array v0.14.7
+   Compiling nom v7.1.3
+   Compiling zerofrom-derive v0.1.7
+   Compiling yoke-derive v0.8.2
+   Compiling zerovec-derive v0.11.3
+   Compiling zerofrom v0.1.8
+   Compiling displaydoc v0.2.5
+   Compiling yoke v0.8.2
+   Compiling serde_derive v1.0.228
+   Compiling zerovec v0.11.6
+   Compiling zerotrie v0.2.4
+   Compiling regex-automata v0.4.14
+   Compiling tinystr v0.8.3
+   Compiling icu_locale_core v2.2.0
+   Compiling potential_utf v0.1.5
+   Compiling icu_collections v2.2.0
+   Compiling icu_provider v2.2.0
+   Compiling ring v0.17.14
+   Compiling either v1.15.0
+   Compiling bindgen v0.72.1
+   Compiling strsim v0.11.1
+   Compiling ident_case v1.0.1
+   Compiling serde_json v1.0.149
+   Compiling zeroize v1.8.2
+   Compiling darling_core v0.23.0
+   Compiling rustls-pki-types v1.14.1
+   Compiling itertools v0.13.0
+   Compiling regex v1.12.3
+   Compiling cexpr v0.6.0
+   Compiling bitflags v2.11.1
+   Compiling itoa v1.0.18
+   Compiling rustc-hash v2.1.2
+   Compiling smallvec v1.15.1
+   Compiling typenum v1.20.0
+   Compiling zerocopy v0.8.48
+   Compiling icu_normalizer v2.2.0
+   Compiling icu_properties v2.2.0
+   Compiling darling_macro v0.23.0
+   Compiling zerocopy-derive v0.8.48
+   Compiling getrandom v0.2.17
+   Compiling untrusted v0.9.0
+   Compiling getrandom v0.4.2
+   Compiling autocfg v1.5.0
+   Compiling crc32fast v1.5.0
+   Compiling shell-words v1.1.1
+   Compiling lazy_static v1.5.0
+   Compiling rb-sys-build v0.9.128
+   Compiling num-traits v0.2.19
+   Compiling darling v0.23.0
+   Compiling idna_adapter v1.2.2
+   Compiling serde_derive_internals v0.29.1
+   Compiling base64 v0.22.1
+   Compiling zstd-safe v7.2.4
+   Compiling rustls v0.23.40
+   Compiling adler2 v2.0.1
+   Compiling simd-adler32 v0.3.9
+   Compiling schemars v0.8.22
+   Compiling rb-sys-env v0.2.3
+   Compiling percent-encoding v2.3.2
+   Compiling form_urlencoded v1.2.2
+   Compiling miniz_oxide v0.8.9
+   Compiling schemars_derive v0.8.22
+   Compiling half v2.7.1
+   Compiling rustls-webpki v0.103.13
+   Compiling idna v1.1.0
+   Compiling serde_with_macros v3.20.0
+   Compiling rb-sys v0.9.128
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling webpki-roots v1.0.7
+   Compiling log v0.4.29
+   Compiling once_cell v1.21.4
+   Compiling subtle v2.6.1
+   Compiling ciborium-io v0.2.2
+   Compiling dyn-clone v1.0.20
+   Compiling ciborium-ll v0.2.2
+   Compiling webpki-roots v0.26.11
+   Compiling digest v0.10.7
+   Compiling flate2 v1.1.9
+   Compiling uuid v1.23.1
+   Compiling serde_with v3.20.0
+   Compiling url v2.5.8
+   Compiling serde_repr v0.1.20
+   Compiling num-derive v0.4.2
+   Compiling cpufeatures v0.2.17
+   Compiling codetracer_trace_writer_nim v0.1.0 (/home/user/codetracer-trace-format/codetracer_trace_writer_nim)
+   Compiling sha2 v0.10.9
+   Compiling codetracer_trace_types v0.19.0 (/home/user/codetracer-trace-format/codetracer_trace_types)
+   Compiling codetracer_ruby_recorder v0.1.0 (/home/user/base2-wt/gems/codetracer-ruby-recorder/ext/native_tracer)
+   Compiling ureq v2.12.1
+   Compiling ciborium v0.2.2
+   Compiling cbor4ii v1.2.3
+   Compiling urlencoding v2.1.3
+   Compiling zstd v0.13.3
+   Compiling codetracer_ctfs v0.1.0 (/home/user/codetracer-trace-format/codetracer_ctfs)
+    Finished `release` profile [optimized] target(s) in 1m 10s
+# Only a Windows build promotes the x86_64-pc-windows-gnu output. On Linux
+# and macOS a leftover cross-target directory (an earlier Windows cross
+# build) must not replace the host build.
+if [ "" = "--target x86_64-pc-windows-gnu" ] && [ -d "gems/codetracer-ruby-recorder/ext/native_tracer/target/x86_64-pc-windows-gnu/release" ]; then rm -rf gems/codetracer-ruby-recorder/ext/native_tracer/target/release; cp -r gems/codetracer-ruby-recorder/ext/native_tracer/target/x86_64-pc-windows-gnu/release gems/codetracer-ruby-recorder/ext/native_tracer/target; mv gems/codetracer-ruby-recorder/ext/native_tracer/target/release/codetracer_ruby_recorder.dll gems/codetracer-ruby-recorder/ext/native_tracer/target/release/codetracer_ruby_recorder.so; fi
+# Ensure the name `require` wants exists as a real file (not an absolute
+# symlink) so that gem build/install works correctly. The copy keeps the
+# link target's mtime, so a newer cargo output still replaces it below.
+# cargo names the cdylib `libcodetracer_ruby_recorder.<so|dylib>`; Ruby's
+# DLEXT is `so` on Linux and `bundle` on macOS. A build that leaves no
+# such file fails here rather than exiting 0 with nothing for the loader
+# to load.
+--- STEP B03 base: just build-extension: exit=0 duration=82s HEAD=dd718f986019f8fb9d1cae0ca22cd4c72ea633a8 finished=2026-12-11T20:26:06Z
+
+=== STEP B04 base: just test
+workdir: /home/user/base2-wt   HEAD: dd718f986019f8fb9d1cae0ca22cd4c72ea633a8   tree: 650fed1e7042c1f05c972eaf30d0be94930095a7
+started: 2026-12-11T20:26:06Z   user: gate (uid 30033), login shell (bash -lc)   env: dev
+$ timeout 3600 just test
+warning: not writing modified lock file of flake 'git+file:///home/user/base2-wt':
+• Updated input 'codetracer-trace-format':
+    'github:metacraft-labs/codetracer-trace-format/2f01e602e70f69a04675293f3fa0d5bad9f196a1?narHash=sha256-r%2BO8Jdc%2BFksNGVAGqVrE9oHIPiabW%2BWN1YNRUxtzZOY%3D' (2026-11-15)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format?ref=refs/heads/stable&rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1' (2026-11-15)
+• Updated input 'codetracer-trace-format-nim':
+    'github:metacraft-labs/codetracer-trace-format-nim/df5d2d021c5273b422e9757c18cf465101369961?narHash=sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc%3D' (2026-11-22)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format-nim?ref=refs/heads/dev&rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1' (2026-11-22)
+• Updated input 'fenix':
+    'github:nix-community/fenix/411d129fad840043f724f98719706be39aa7de9c?narHash=sha256-82koJGbd4Z2fkoKRahRrSQY/lHjrXuMvsyUC65%2BcphU%3D' (2025-08-06)
+  → 'git+https://github.com/nix-community/fenix?ref=refs/heads/main&rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1' (2025-08-06)
+• Updated input 'fenix/rust-analyzer-src':
+    'github:rust-lang/rust-analyzer/75436532df916b370552652b4df601273e518025?narHash=sha256-a%2BhFq6zFCDhGrW7yK9le4Do80dbQIaYS0ijpOY53i7A%3D' (2025-08-05)
+  → 'git+https://github.com/rust-lang/rust-analyzer?ref=refs/heads/master&rev=75436532df916b370552652b4df601273e518025&shallow=1' (2025-08-05)
+• Updated input 'nim-results':
+    'github:metacraft-labs/nim-results/84b23a838da9edb158c54e80590841f6b6fd3201?narHash=sha256-e4YB9yp4Od4BX/yiHS7p0yELitgExVnZcBwjWw0EZSo%3D' (2026-11-25)
+  → 'git+https://github.com/metacraft-labs/nim-results?ref=refs/heads/master&rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1' (2026-11-25)
+• Updated input 'nim-stew':
+    'github:metacraft-labs/nim-stew/dc32244eb18e35c20145330a179de38d64867c49?narHash=sha256-jU7Kf5o6O5kTpI%2BH%2BBBXoU1pZPlQqIknUTLzZFKHViw%3D' (2026-11-16)
+  → 'git+https://github.com/metacraft-labs/nim-stew?ref=refs/heads/master&rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1' (2026-11-16)
+• Updated input 'nixpkgs':
+    'github:NixOS/nixpkgs/687f05a9184cad4eaf905c48b63649e3a86f5433?narHash=sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg%3D' (2026-05-18)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1' (2026-05-18)
+• Updated input 'pre-commit-hooks':
+    'github:cachix/git-hooks.nix/16ec914f6fb6f599ce988427d9d94efddf25fe6d?narHash=sha256-wibppH3g/E2lxU43ZQHC5yA/7kIKLGxVEnsnVK1BtRg%3D' (2025-06-24)
+  → 'git+https://github.com/cachix/git-hooks.nix?ref=refs/heads/master&rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1' (2025-06-24)
+• Updated input 'pre-commit-hooks/flake-compat':
+    'github:edolstra/flake-compat/0f9255e01c2351cc7d116c072cb317785dd33b33?narHash=sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U%3D' (2023-10-04)
+  → 'git+https://github.com/edolstra/flake-compat?ref=refs/heads/master&rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1' (2023-10-04)
+• Updated input 'pre-commit-hooks/gitignore':
+    'github:hercules-ci/gitignore.nix/637db329424fd7e46cf4185293b9cc8c88c95394?narHash=sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs%3D' (2024-02-28)
+  → 'git+https://github.com/hercules-ci/gitignore.nix?ref=refs/heads/master&rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1' (2024-02-28)
+• Updated input 'pre-commit-hooks/nixpkgs':
+    'github:NixOS/nixpkgs/a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc?narHash=sha256-8AKquNnnSaJRXZxc5YmF/WfmxiHX6MMZZasRP6RRQkE%3D' (2024-11-05)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1' (2024-11-05)
+cargo test --manifest-path gems/codetracer-ruby-recorder/ext/native_tracer/Cargo.toml
+   Compiling proc-macro2 v1.0.106
+   Compiling unicode-ident v1.0.24
+   Compiling quote v1.0.45
+   Compiling libc v0.2.186
+   Compiling cfg-if v1.0.4
+   Compiling shlex v1.3.0
+   Compiling find-msvc-tools v0.1.9
+   Compiling memchr v2.8.0
+   Compiling stable_deref_trait v1.2.1
+   Compiling serde_core v1.0.228
+   Compiling syn v2.0.117
+   Compiling jobserver v0.1.34
+   Compiling cc v1.2.62
+   Compiling glob v0.3.3
+   Compiling clang-sys v1.8.1
+   Compiling pkg-config v0.3.33
+   Compiling serde v1.0.228
+   Compiling litemap v0.8.2
+   Compiling writeable v0.6.3
+   Compiling zstd-sys v2.0.16+zstd.1.5.7
+   Compiling aho-corasick v1.1.4
+   Compiling zmij v1.0.21
+   Compiling icu_properties_data v2.2.0
+   Compiling version_check v0.9.5
+   Compiling icu_normalizer_data v2.2.0
+   Compiling regex-syntax v0.8.10
+   Compiling minimal-lexical v0.2.1
+   Compiling synstructure v0.13.2
+   Compiling utf8_iter v1.0.4
+   Compiling nom v7.1.3
+   Compiling generic-array v0.14.7
+   Compiling zerofrom-derive v0.1.7
+   Compiling yoke-derive v0.8.2
+   Compiling zerovec-derive v0.11.3
+   Compiling zerofrom v0.1.8
+   Compiling displaydoc v0.2.5
+   Compiling yoke v0.8.2
+   Compiling serde_derive v1.0.228
+   Compiling zerovec v0.11.6
+   Compiling potential_utf v0.1.5
+   Compiling tinystr v0.8.3
+   Compiling zerotrie v0.2.4
+   Compiling icu_locale_core v2.2.0
+   Compiling icu_collections v2.2.0
+   Compiling regex-automata v0.4.14
+   Compiling icu_provider v2.2.0
+   Compiling ring v0.17.14
+   Compiling libloading v0.8.9
+   Compiling zeroize v1.8.2
+   Compiling bindgen v0.72.1
+   Compiling ident_case v1.0.1
+   Compiling serde_json v1.0.149
+   Compiling strsim v0.11.1
+   Compiling either v1.15.0
+   Compiling itertools v0.13.0
+   Compiling darling_core v0.23.0
+   Compiling regex v1.12.3
+   Compiling rustls-pki-types v1.14.1
+   Compiling cexpr v0.6.0
+   Compiling bitflags v2.11.1
+   Compiling smallvec v1.15.1
+   Compiling zerocopy v0.8.48
+   Compiling rustc-hash v2.1.2
+   Compiling itoa v1.0.18
+   Compiling typenum v1.20.0
+   Compiling icu_normalizer v2.2.0
+   Compiling icu_properties v2.2.0
+   Compiling darling_macro v0.23.0
+   Compiling zerocopy-derive v0.8.48
+   Compiling getrandom v0.2.17
+   Compiling getrandom v0.4.2
+   Compiling shell-words v1.1.1
+   Compiling crc32fast v1.5.0
+   Compiling lazy_static v1.5.0
+   Compiling autocfg v1.5.0
+   Compiling untrusted v0.9.0
+   Compiling num-traits v0.2.19
+   Compiling darling v0.23.0
+   Compiling idna_adapter v1.2.2
+   Compiling serde_derive_internals v0.29.1
+   Compiling rb-sys-build v0.9.128
+   Compiling adler2 v2.0.1
+   Compiling rustls v0.23.40
+   Compiling base64 v0.22.1
+   Compiling percent-encoding v2.3.2
+   Compiling schemars v0.8.22
+   Compiling zstd-safe v7.2.4
+   Compiling simd-adler32 v0.3.9
+   Compiling rb-sys-env v0.2.3
+   Compiling miniz_oxide v0.8.9
+   Compiling form_urlencoded v1.2.2
+   Compiling schemars_derive v0.8.22
+   Compiling rb-sys v0.9.128
+   Compiling rustls-webpki v0.103.13
+   Compiling half v2.7.1
+   Compiling idna v1.1.0
+   Compiling serde_with_macros v3.20.0
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling webpki-roots v1.0.7
+   Compiling ciborium-io v0.2.2
+   Compiling once_cell v1.21.4
+   Compiling dyn-clone v1.0.20
+   Compiling log v0.4.29
+   Compiling subtle v2.6.1
+   Compiling ciborium-ll v0.2.2
+   Compiling digest v0.10.7
+   Compiling webpki-roots v0.26.11
+   Compiling serde_with v3.20.0
+   Compiling flate2 v1.1.9
+   Compiling uuid v1.23.1
+   Compiling url v2.5.8
+   Compiling serde_repr v0.1.20
+   Compiling num-derive v0.4.2
+   Compiling codetracer_trace_writer_nim v0.1.0 (/home/user/codetracer-trace-format/codetracer_trace_writer_nim)
+   Compiling cpufeatures v0.2.17
+   Compiling sha2 v0.10.9
+   Compiling codetracer_trace_types v0.19.0 (/home/user/codetracer-trace-format/codetracer_trace_types)
+   Compiling ureq v2.12.1
+   Compiling codetracer_ruby_recorder v0.1.0 (/home/user/base2-wt/gems/codetracer-ruby-recorder/ext/native_tracer)
+   Compiling zstd v0.13.3
+   Compiling ciborium v0.2.2
+   Compiling cbor4ii v1.2.3
+   Compiling urlencoding v2.1.3
+   Compiling codetracer_ctfs v0.1.0 (/home/user/codetracer-trace-format/codetracer_ctfs)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 51.18s
+     Running unittests src/lib.rs (gems/codetracer-ruby-recorder/ext/native_tracer/target/debug/deps/codetracer_ruby_recorder-dc86a26af9165e34)
+
+running 2 tests
+test shared_trace_storage_adapter_tests::ruby_recorder_uses_shared_managed_sender_for_materialized_artifacts ... ok
+test shared_trace_storage_adapter_tests::ruby_recorder_binds_shared_trace_storage_config ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/storage_contract_conformance.rs (gems/codetracer-ruby-recorder/ext/native_tracer/target/debug/deps/storage_contract_conformance-2332b5fabedcf2b7)
+
+running 2 tests
+test the_native_extension_depends_on_the_shared_storage_contract ... ok
+test the_recorder_has_no_private_storage_parser_sender_or_static_config_parser ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+ruby -Itest test/gem_installation.rb
+Run options: --seed 41298
+
+# Running:
+
+Successfully installed codetracer-pure-ruby-recorder-0.1.0
+Parsing documentation for codetracer-pure-ruby-recorder-0.1.0
+Installing ri documentation for codetracer-pure-ruby-recorder-0.1.0
+Done installing documentation for codetracer-pure-ruby-recorder after 0 seconds
+1 gem installed
+.cargo build  --release --target-dir gems/codetracer-ruby-recorder/ext/native_tracer/target --manifest-path gems/codetracer-ruby-recorder/ext/native_tracer/Cargo.toml
+   Compiling codetracer_trace_writer_nim v0.1.0 (/home/user/codetracer-trace-format/codetracer_trace_writer_nim)
+   Compiling codetracer_ruby_recorder v0.1.0 (/home/user/base2-wt/gems/codetracer-ruby-recorder/ext/native_tracer)
+    Finished `release` profile [optimized] target(s) in 29.42s
+# Only a Windows build promotes the x86_64-pc-windows-gnu output. On Linux
+# and macOS a leftover cross-target directory (an earlier Windows cross
+# build) must not replace the host build.
+if [ "" = "--target x86_64-pc-windows-gnu" ] && [ -d "gems/codetracer-ruby-recorder/ext/native_tracer/target/x86_64-pc-windows-gnu/release" ]; then rm -rf gems/codetracer-ruby-recorder/ext/native_tracer/target/release; cp -r gems/codetracer-ruby-recorder/ext/native_tracer/target/x86_64-pc-windows-gnu/release gems/codetracer-ruby-recorder/ext/native_tracer/target; mv gems/codetracer-ruby-recorder/ext/native_tracer/target/release/codetracer_ruby_recorder.dll gems/codetracer-ruby-recorder/ext/native_tracer/target/release/codetracer_ruby_recorder.so; fi
+# Ensure the name `require` wants exists as a real file (not an absolute
+# symlink) so that gem build/install works correctly. The copy keeps the
+# link target's mtime, so a newer cargo output still replaces it below.
+# cargo names the cdylib `libcodetracer_ruby_recorder.<so|dylib>`; Ruby's
+# DLEXT is `so` on Linux and `bundle` on macOS. A build that leaves no
+# such file fails here rather than exiting 0 with nothing for the loader
+# to load.
+Successfully installed codetracer-ruby-recorder-0.1.0
+Parsing documentation for codetracer-ruby-recorder-0.1.0
+Installing ri documentation for codetracer-ruby-recorder-0.1.0
+Done installing documentation for codetracer-ruby-recorder after 0 seconds
+1 gem installed
+.
+
+Finished in 34.030220s, 0.0588 runs/s, 0.2351 assertions/s.
+
+2 runs, 8 assertions, 0 failures, 0 errors, 0 skips
+ruby -Itest -e 'Dir["test/test_*.rb"].each { |f| require File.expand_path(f) }'
+Run options: --seed 42180
+
+# Running:
+
+...................................................................................................................................a
+b
+a
+b
+....."hello"
+world
+test.........."once"
+"after uninstall"
+."multitest"
+"one left"
+."detailed_p"
+{key: "value", number: 123}
+detailed_puts
+{key: "value", number: 123}
+detailed_print{key: "value", number: 123}."original restored"
+...."after reset"
+...
+
+Finished in 41.306606s, 3.7766 runs/s, 55.3664 assertions/s.
+
+156 runs, 2287 assertions, 0 failures, 0 errors, 0 skips
+just verify-cli-convention
+bash tests/verify-cli-convention-no-silent-skip.sh
+ok: '--format' absent from native --help
+ok: 'CODETRACER_FORMAT' absent from native --help
+ok: '--help' present in native --help
+ok: '--out-dir' present in native --help
+ok: '--version' present in native --help
+ok: 'ct print' present in native --help
+ok: 'CODETRACER_RUBY_RECORDER_OUT_DIR' present in native --help
+ok: 'CODETRACER_RUBY_RECORDER_DISABLED' present in native --help
+ok: '--format' absent from pure --help
+ok: 'CODETRACER_FORMAT' absent from pure --help
+ok: '--help' present in pure --help
+ok: '--out-dir' present in pure --help
+ok: '--version' present in pure --help
+ok: 'ct print' present in pure --help
+ok: 'CODETRACER_RUBY_RECORDER_OUT_DIR' present in pure --help
+ok: 'CODETRACER_RUBY_RECORDER_DISABLED' present in pure --help
+ok: 'codetracer-ruby-recorder' present in native --version
+ok: 'codetracer-pure-ruby-recorder' present in pure --version
+ok: native --format json: --format rejected with non-zero exit
+ok: native -f binary: --format rejected with non-zero exit
+ok: pure --format json: --format rejected with non-zero exit
+ok: pure -f binary: --format rejected with non-zero exit
+ok: CODETRACER_RUBY_RECORDER_OUT_DIR referenced in both gem lib/ trees
+ok: CODETRACER_RUBY_RECORDER_DISABLED referenced in both gem lib/ trees
+ok: native lib does not reference legacy trace.json / trace.bin output paths
+ok: Rust extension does not branch on Json / Binary format variants
+verify-cli-convention-no-silent-skip: all checks passed
+just verify-no-private-spec-references
+bash tests/verify-no-private-spec-references.sh
+OK: no private spec, milestone or policy references in /home/user/base2-wt
+bash tests/test_build_extension_target_dir.sh
+cargo build  --release --target-dir gems/codetracer-ruby-recorder/ext/native_tracer/target --manifest-path gems/codetracer-ruby-recorder/ext/native_tracer/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.10s
+# Only a Windows build promotes the x86_64-pc-windows-gnu output. On Linux
+# and macOS a leftover cross-target directory (an earlier Windows cross
+# build) must not replace the host build.
+if [ "" = "--target x86_64-pc-windows-gnu" ] && [ -d "gems/codetracer-ruby-recorder/ext/native_tracer/target/x86_64-pc-windows-gnu/release" ]; then rm -rf gems/codetracer-ruby-recorder/ext/native_tracer/target/release; cp -r gems/codetracer-ruby-recorder/ext/native_tracer/target/x86_64-pc-windows-gnu/release gems/codetracer-ruby-recorder/ext/native_tracer/target; mv gems/codetracer-ruby-recorder/ext/native_tracer/target/release/codetracer_ruby_recorder.dll gems/codetracer-ruby-recorder/ext/native_tracer/target/release/codetracer_ruby_recorder.so; fi
+# Ensure the name `require` wants exists as a real file (not an absolute
+# symlink) so that gem build/install works correctly. The copy keeps the
+# link target's mtime, so a newer cargo output still replaces it below.
+# cargo names the cdylib `libcodetracer_ruby_recorder.<so|dylib>`; Ruby's
+# DLEXT is `so` on Linux and `bundle` on macOS. A build that leaves no
+# such file fails here rather than exiting 0 with nothing for the loader
+# to load.
+ok: extension built into gems/codetracer-ruby-recorder/ext/native_tracer/target/release under a foreign CARGO_TARGET_DIR
+ok: build-extension fails when no extension results
+bash tests/test_recipe_reads_project_files_from_its_root.sh
+ok: repro.nim reads no file relative to the working directory
+ok: the matcher flags a working-directory read
+--- STEP B04 base: just test: exit=0 duration=137s HEAD=dd718f986019f8fb9d1cae0ca22cd4c72ea633a8 finished=2026-12-11T20:28:23Z
+
+=== STEP B05 base: just lint
+workdir: /home/user/base2-wt   HEAD: dd718f986019f8fb9d1cae0ca22cd4c72ea633a8   tree: 650fed1e7042c1f05c972eaf30d0be94930095a7
+started: 2026-12-11T20:28:23Z   user: gate (uid 30033), login shell (bash -lc)   env: dev
+$ timeout 1800 just lint
+warning: not writing modified lock file of flake 'git+file:///home/user/base2-wt':
+• Updated input 'codetracer-trace-format':
+    'github:metacraft-labs/codetracer-trace-format/2f01e602e70f69a04675293f3fa0d5bad9f196a1?narHash=sha256-r%2BO8Jdc%2BFksNGVAGqVrE9oHIPiabW%2BWN1YNRUxtzZOY%3D' (2026-11-15)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format?ref=refs/heads/stable&rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1' (2026-11-15)
+• Updated input 'codetracer-trace-format-nim':
+    'github:metacraft-labs/codetracer-trace-format-nim/df5d2d021c5273b422e9757c18cf465101369961?narHash=sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc%3D' (2026-11-22)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format-nim?ref=refs/heads/dev&rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1' (2026-11-22)
+• Updated input 'fenix':
+    'github:nix-community/fenix/411d129fad840043f724f98719706be39aa7de9c?narHash=sha256-82koJGbd4Z2fkoKRahRrSQY/lHjrXuMvsyUC65%2BcphU%3D' (2025-08-06)
+  → 'git+https://github.com/nix-community/fenix?ref=refs/heads/main&rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1' (2025-08-06)
+• Updated input 'fenix/rust-analyzer-src':
+    'github:rust-lang/rust-analyzer/75436532df916b370552652b4df601273e518025?narHash=sha256-a%2BhFq6zFCDhGrW7yK9le4Do80dbQIaYS0ijpOY53i7A%3D' (2025-08-05)
+  → 'git+https://github.com/rust-lang/rust-analyzer?ref=refs/heads/master&rev=75436532df916b370552652b4df601273e518025&shallow=1' (2025-08-05)
+• Updated input 'nim-results':
+    'github:metacraft-labs/nim-results/84b23a838da9edb158c54e80590841f6b6fd3201?narHash=sha256-e4YB9yp4Od4BX/yiHS7p0yELitgExVnZcBwjWw0EZSo%3D' (2026-11-25)
+  → 'git+https://github.com/metacraft-labs/nim-results?ref=refs/heads/master&rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1' (2026-11-25)
+• Updated input 'nim-stew':
+    'github:metacraft-labs/nim-stew/dc32244eb18e35c20145330a179de38d64867c49?narHash=sha256-jU7Kf5o6O5kTpI%2BH%2BBBXoU1pZPlQqIknUTLzZFKHViw%3D' (2026-11-16)
+  → 'git+https://github.com/metacraft-labs/nim-stew?ref=refs/heads/master&rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1' (2026-11-16)
+• Updated input 'nixpkgs':
+    'github:NixOS/nixpkgs/687f05a9184cad4eaf905c48b63649e3a86f5433?narHash=sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg%3D' (2026-05-18)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1' (2026-05-18)
+• Updated input 'pre-commit-hooks':
+    'github:cachix/git-hooks.nix/16ec914f6fb6f599ce988427d9d94efddf25fe6d?narHash=sha256-wibppH3g/E2lxU43ZQHC5yA/7kIKLGxVEnsnVK1BtRg%3D' (2025-06-24)
+  → 'git+https://github.com/cachix/git-hooks.nix?ref=refs/heads/master&rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1' (2025-06-24)
+• Updated input 'pre-commit-hooks/flake-compat':
+    'github:edolstra/flake-compat/0f9255e01c2351cc7d116c072cb317785dd33b33?narHash=sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U%3D' (2023-10-04)
+  → 'git+https://github.com/edolstra/flake-compat?ref=refs/heads/master&rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1' (2023-10-04)
+• Updated input 'pre-commit-hooks/gitignore':
+    'github:hercules-ci/gitignore.nix/637db329424fd7e46cf4185293b9cc8c88c95394?narHash=sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs%3D' (2024-02-28)
+  → 'git+https://github.com/hercules-ci/gitignore.nix?ref=refs/heads/master&rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1' (2024-02-28)
+• Updated input 'pre-commit-hooks/nixpkgs':
+    'github:NixOS/nixpkgs/a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc?narHash=sha256-8AKquNnnSaJRXZxc5YmF/WfmxiHX6MMZZasRP6RRQkE%3D' (2024-11-05)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1' (2024-11-05)
+just lint-rust
+cargo fmt --check --manifest-path gems/codetracer-ruby-recorder/ext/native_tracer/Cargo.toml
+just lint-ruby
+if command -v bundle >/dev/null && bundle exec rubocop -v >/dev/null 2>&1; then bundle exec rubocop; else echo "rubocop not available; skipping"; fi
+Inspecting 124 files
+....................................................................................W.....W..WW.............................
+
+Offenses:
+
+test/tmp/assignment_events/class_body_then_method.rb:3:3: W: [Correctable] Lint/UselessAssignment: Useless assignment to variable - copy.
+  copy = value
+  ^^^^
+test/tmp/assignment_events/literals.rb:9:1: W: [Correctable] Lint/UselessAssignment: Useless assignment to variable - nil_value. Did you mean int_value?
+nil_value = 1
+^^^^^^^^^
+test/tmp/assignment_events/raising_equality.rb:6:1: W: [Correctable] Lint/UselessAssignment: Useless assignment to variable - item.
+item = Touchy.new
+^^^^
+test/tmp/assignment_events/rebinding.rb:1:1: W: [Correctable] Lint/UselessAssignment: Useless assignment to variable - counter.
+counter = 1
+^^^^^^^
+test/tmp/assignment_events/rebinding.rb:2:1: W: [Correctable] Lint/UselessAssignment: Useless assignment to variable - counter.
+counter = 2
+^^^^^^^
+
+124 files inspected, 5 offenses detected, 5 offenses autocorrectable
+error: Recipe `lint-ruby` failed on line 111 with exit code 1
+error: Recipe `lint` failed on line 115 with exit code 1
+--- STEP B05 base: just lint: exit=1 duration=12s HEAD=dd718f986019f8fb9d1cae0ca22cd4c72ea633a8 finished=2026-12-11T20:28:35Z
+
+=== STEP B12 base: flake.nix checks.x86_64-linux.pre-commit-check
+workdir: /home/user/base2-wt   HEAD: dd718f986019f8fb9d1cae0ca22cd4c72ea633a8   tree: 650fed1e7042c1f05c972eaf30d0be94930095a7
+started: 2026-12-11T20:28:35Z   user: gate (uid 30033), login shell (bash -lc)   env: plain
+$ timeout 1800 nix build --no-link -L $(cat /home/gate/overrides.txt) --no-write-lock-file ".#checks.x86_64-linux.pre-commit-check"
+warning: not writing modified lock file of flake 'git+file:///home/user/base2-wt':
+• Updated input 'codetracer-trace-format':
+    'github:metacraft-labs/codetracer-trace-format/2f01e602e70f69a04675293f3fa0d5bad9f196a1?narHash=sha256-r%2BO8Jdc%2BFksNGVAGqVrE9oHIPiabW%2BWN1YNRUxtzZOY%3D' (2026-11-15)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format?ref=refs/heads/stable&rev=2f01e602e70f69a04675293f3fa0d5bad9f196a1&shallow=1' (2026-11-15)
+• Updated input 'codetracer-trace-format-nim':
+    'github:metacraft-labs/codetracer-trace-format-nim/df5d2d021c5273b422e9757c18cf465101369961?narHash=sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc%3D' (2026-11-22)
+  → 'git+https://github.com/metacraft-labs/codetracer-trace-format-nim?ref=refs/heads/dev&rev=df5d2d021c5273b422e9757c18cf465101369961&shallow=1' (2026-11-22)
+• Updated input 'fenix':
+    'github:nix-community/fenix/411d129fad840043f724f98719706be39aa7de9c?narHash=sha256-82koJGbd4Z2fkoKRahRrSQY/lHjrXuMvsyUC65%2BcphU%3D' (2025-08-06)
+  → 'git+https://github.com/nix-community/fenix?ref=refs/heads/main&rev=411d129fad840043f724f98719706be39aa7de9c&shallow=1' (2025-08-06)
+• Updated input 'fenix/rust-analyzer-src':
+    'github:rust-lang/rust-analyzer/75436532df916b370552652b4df601273e518025?narHash=sha256-a%2BhFq6zFCDhGrW7yK9le4Do80dbQIaYS0ijpOY53i7A%3D' (2025-08-05)
+  → 'git+https://github.com/rust-lang/rust-analyzer?ref=refs/heads/master&rev=75436532df916b370552652b4df601273e518025&shallow=1' (2025-08-05)
+• Updated input 'nim-results':
+    'github:metacraft-labs/nim-results/84b23a838da9edb158c54e80590841f6b6fd3201?narHash=sha256-e4YB9yp4Od4BX/yiHS7p0yELitgExVnZcBwjWw0EZSo%3D' (2026-11-25)
+  → 'git+https://github.com/metacraft-labs/nim-results?ref=refs/heads/master&rev=84b23a838da9edb158c54e80590841f6b6fd3201&shallow=1' (2026-11-25)
+• Updated input 'nim-stew':
+    'github:metacraft-labs/nim-stew/dc32244eb18e35c20145330a179de38d64867c49?narHash=sha256-jU7Kf5o6O5kTpI%2BH%2BBBXoU1pZPlQqIknUTLzZFKHViw%3D' (2026-11-16)
+  → 'git+https://github.com/metacraft-labs/nim-stew?ref=refs/heads/master&rev=dc32244eb18e35c20145330a179de38d64867c49&shallow=1' (2026-11-16)
+• Updated input 'nixpkgs':
+    'github:NixOS/nixpkgs/687f05a9184cad4eaf905c48b63649e3a86f5433?narHash=sha256-vZJZjLo513IeI8hjzHFc6TDezUd4uCE2Eq4SNO3DNNg%3D' (2026-05-18)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=687f05a9184cad4eaf905c48b63649e3a86f5433&shallow=1' (2026-05-18)
+• Updated input 'pre-commit-hooks':
+    'github:cachix/git-hooks.nix/16ec914f6fb6f599ce988427d9d94efddf25fe6d?narHash=sha256-wibppH3g/E2lxU43ZQHC5yA/7kIKLGxVEnsnVK1BtRg%3D' (2025-06-24)
+  → 'git+https://github.com/cachix/git-hooks.nix?ref=refs/heads/master&rev=16ec914f6fb6f599ce988427d9d94efddf25fe6d&shallow=1' (2025-06-24)
+• Updated input 'pre-commit-hooks/flake-compat':
+    'github:edolstra/flake-compat/0f9255e01c2351cc7d116c072cb317785dd33b33?narHash=sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U%3D' (2023-10-04)
+  → 'git+https://github.com/edolstra/flake-compat?ref=refs/heads/master&rev=0f9255e01c2351cc7d116c072cb317785dd33b33&shallow=1' (2023-10-04)
+• Updated input 'pre-commit-hooks/gitignore':
+    'github:hercules-ci/gitignore.nix/637db329424fd7e46cf4185293b9cc8c88c95394?narHash=sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs%3D' (2024-02-28)
+  → 'git+https://github.com/hercules-ci/gitignore.nix?ref=refs/heads/master&rev=637db329424fd7e46cf4185293b9cc8c88c95394&shallow=1' (2024-02-28)
+• Updated input 'pre-commit-hooks/nixpkgs':
+    'github:NixOS/nixpkgs/a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc?narHash=sha256-8AKquNnnSaJRXZxc5YmF/WfmxiHX6MMZZasRP6RRQkE%3D' (2024-11-05)
+  → 'git+https://github.com/NixOS/nixpkgs?ref=refs/heads/master&rev=a04d33c0c3f1a59a2c1cb0c6e34cd24500e5a1dc&shallow=1' (2024-11-05)
+this derivation will be built:
+  /nix/store/36afr8x29314gz4a4g7gml6vxrkhdsw5-pre-commit-run.drv
+building '/nix/store/36afr8x29314gz4a4g7gml6vxrkhdsw5-pre-commit-run.drv'...
+pre-commit-run> Running phase: unpackPhase
+pre-commit-run> unpacking source archive /nix/store/wcmcv4pcar8kblbsy8jr3znwnxmn7wbf-kaq67f62hph26kn34r7919r4mxlvzqmr-source
+pre-commit-run> source root is kaq67f62hph26kn34r7919r4mxlvzqmr-source
+pre-commit-run> Running phase: patchPhase
+pre-commit-run> Running phase: updateAutotoolsGnuConfigScriptsPhase
+pre-commit-run> Running phase: configurePhase
+pre-commit-run> no configure script, doing nothing
+pre-commit-run> Running phase: buildPhase
+pre-commit-run> Running: $ pre-commit run --all-files
+pre-commit-run> Lint.....................................................................Failed
+pre-commit-run> - hook id: lint
+pre-commit-run> - exit code: 1
+pre-commit-run> 
+pre-commit-run> Executable `just` not found
+pre-commit-run> 
+error: Cannot build '/nix/store/36afr8x29314gz4a4g7gml6vxrkhdsw5-pre-commit-run.drv'.
+       Reason: builder failed with exit code 1.
+       Output paths:
+         /nix/store/jcib96mf1rhwi7zlkx4ffbcqn4256l9w-pre-commit-run
+       Last 15 log lines:
+       > Running phase: unpackPhase
+       > unpacking source archive /nix/store/wcmcv4pcar8kblbsy8jr3znwnxmn7wbf-kaq67f62hph26kn34r7919r4mxlvzqmr-source
+       > source root is kaq67f62hph26kn34r7919r4mxlvzqmr-source
+       > Running phase: patchPhase
+       > Running phase: updateAutotoolsGnuConfigScriptsPhase
+       > Running phase: configurePhase
+       > no configure script, doing nothing
+       > Running phase: buildPhase
+       > Running: $ pre-commit run --all-files
+       > Lint.....................................................................Failed
+       > - hook id: lint
+       > - exit code: 1
+       >
+       > Executable `just` not found
+       >
+       For full logs, run:
+         nix log /nix/store/36afr8x29314gz4a4g7gml6vxrkhdsw5-pre-commit-run.drv
+--- STEP B12 base: flake.nix checks.x86_64-linux.pre-commit-check: exit=1 duration=10s HEAD=dd718f986019f8fb9d1cae0ca22cd4c72ea633a8 finished=2026-12-11T20:28:45Z
+=== BASE RUN finished 2026-12-11T20:28:45Z; git status --porcelain --untracked-files=no: []
+
+=== END OF GATE LOG 3, RE-CUT (2026-12-11T20:30:53Z)
