@@ -26,9 +26,16 @@
 # The classifier is intentionally narrow — it only recognises shapes
 # the assignment-event tests exercise (`b = a`, `a = 10`, parameter
 # binding) plus a small set of common idioms (`result = foo()`,
-# `x = arr[0]`, `x = obj.field`).  Unknown RHS shapes default to
-# `RValue::Compound([])`, which the db-backend treats as the lowest
-# confidence Path A hop.
+# `x = arr[0]`, `x = obj.field`).  An RHS of any other shape is an
+# `RValue::Compound` of the locals whose names appear in it, and a
+# store its line does not classify at all is `RValue::Compound([])`,
+# which the db-backend treats as the lowest confidence Path A hop.
+#
+# The classifier reads one source line, the one the frame's previous
+# event fired on, and one line can be ambiguous: `x = y,` followed by
+# `z` is the Array `[y, z]`, while the same text as the first item of
+# a multi-line `[` list or `yield(` argument list is a copy of `y`.
+# Both are classified as a Compound (see `classify_rhs`).
 # ---------------------------------------------------------------------------
 
 module CodeTracer
@@ -303,10 +310,21 @@ module CodeTracer
     end
 
     def classify_rhs(rhs, current_locals)
-      # Strip a trailing comma (`a, b = pair` -> we see `a =` from
-      # the regex above, but `b =` isn't a thing in Ruby's grammar
-      # so this branch is mostly defensive).
-      rhs = rhs.sub(/,\s*\z/, '')
+      # A trailing comma is kept, not stripped: the value continues on
+      # the next line, so `x = y,` / `z` is the implicit Array
+      # `x = [y, z]`
+      # (https://docs.ruby-lang.org/en/3.4/syntax/assignment_rdoc.html#label-Implicit+Array+Assignment),
+      # not a copy of `y`.  With the comma in place none of the
+      # single-value shapes below matches, and the value falls through
+      # to a Compound of the locals whose names appear on this line.
+      # The same text can also be an assignment nested in a multi-line
+      # list: the first element of `a = [` / `c = y,` / `]`, or the
+      # first argument of `yield(` / `c = y,` / `)`.  Ruby (3.3 and 3.4)
+      # fires such a statement's line event at `c = y,`, the line of
+      # its first instruction, so that line is the one classified, and
+      # there `c` is a copy of `y`.  One line cannot tell the two
+      # apart, and a Compound covers both, whatever the first element's
+      # shape.
 
       # Literal: integers, floats, strings, symbols, true/false/nil.
       if rhs.match?(/\A-?\d+(\.\d+)?\z/) ||
