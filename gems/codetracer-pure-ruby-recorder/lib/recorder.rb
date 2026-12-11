@@ -262,6 +262,8 @@ class TraceRecord
 
     @step_count = 0
     @value_count = 0
+    # Call events recorded so far; the next call's key (`register_call`).
+    @call_count = 0
 
     # Initialize type indices for this record instance
     @int_type_index = load_type_id(INT, "Integer")
@@ -331,9 +333,19 @@ class TraceRecord
     @events << [:Assignment, AssignmentRecord.new(variable_id, pass_by, rvalue)]
   end
 
+  # Append a `Call` event and return its call key: the call's position
+  # among this trace's Call events, counting from 0, which is how the trace
+  # format numbers calls (`codetracer_trace_writer/src/call_stream.rs` in
+  # https://github.com/metacraft-labs/codetracer-trace-format).  A CLI
+  # recording opens with the `<top-level>` call, so the program's first
+  # method call is call 1.  `RValue::FunctionReturn { call_key }` names a
+  # call by this key.
   def register_call(path, line, name, args)
     function_id = self.load_function_id(path, line, name)
     @events << [:Call, CallRecord.new(function_id, args)]
+    call_key = @call_count
+    @call_count += 1
+    call_key
   end
 
   def load_function_id(path, line, name)
