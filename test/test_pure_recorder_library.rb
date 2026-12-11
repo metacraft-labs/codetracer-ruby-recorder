@@ -4,7 +4,11 @@
 # `start` / `stop`, `trace_block`, `record_event` and `flush_trace`.
 #
 # * `trace_block` needs a block, reports `tracing` while the block runs and
-#   records the program's output only while it runs;
+#   records the program's output only while it runs; once the block
+#   returns, `tracing` is false and nothing more is recorded;
+# * `stop` ends recording until the next `start`, as
+#   examples/selective_tracing_pure.rb shows: no call or line that runs in
+#   between is recorded, and `tracing` is false;
 # * `record_event` attributes output to the location it is given -- a
 #   caller string `path:line ...` (a Windows `D:/...` path included) or an
 #   explicit path and line -- and refuses any other arity;
@@ -45,7 +49,7 @@ class PureRecorderLibraryTest < Minitest::Test
   # Run +body+ as a script that has loaded the recorder library, from
   # +chdir+, and return [stdout, stderr, status].
   def run_script(body, env: {}, chdir: @root)
-    script = File.join(@root, 'script.rb')
+    script = script_path
     File.write(script, "require #{LIB.inspect}\n#{body}")
     out_path = File.join(@root, 'stdout.txt')
     err_path = File.join(@root, 'stderr.txt')
@@ -61,8 +65,36 @@ class PureRecorderLibraryTest < Minitest::Test
     [Utf8IO.read(out_path), Utf8IO.read(err_path), $?]
   end
 
+  # The script `run_script` writes and runs.
+  def script_path
+    File.join(@root, 'script.rb')
+  end
+
+  # 1-based numbers of the lines of the script that end with +marker+ (a
+  # trailing comment).
+  def marked_lines(marker)
+    Utf8IO.readlines(script_path).each_with_index.filter_map do |line, index|
+      index + 1 if line.chomp.end_with?(marker)
+    end
+  end
+
   def trace_in(dir)
     JSON.parse(Utf8IO.read(File.join(dir, 'trace.json')))
+  end
+
+  # Names of the functions the trace's Calls enter, in order.
+  def call_names(trace)
+    functions = trace.filter_map { |event| event.dig('Function', 'name') }
+    trace.filter_map { |event| functions.fetch(event['Call']['function_id']) if event.key?('Call') }
+  end
+
+  # Lines of the Steps the trace holds in the script, in order.
+  def script_step_lines(trace)
+    paths = trace.filter_map { |event| event['Path'] }
+    trace.filter_map do |event|
+      step = event['Step']
+      step['line'] if step && paths.fetch(step['path_id']) == script_path
+    end
   end
 
   # [path, line, content] for every output Event, located by the Step that
@@ -117,6 +149,70 @@ class PureRecorderLibraryTest < Minitest::Test
     assert_equal ["inside\n"], located_writes(trace_in(@trace_dir)).map(&:last)
   end
 
+  # Once the block returns, `trace_block` has stopped recording. A line
+  # marked `# on` runs inside the block; one marked `# off` runs after it.
+  def test_trace_block_ends_recording_when_the_block_returns
+    stdout, stderr, status = run_script(<<~RUBY)
+      def inside_the_block; end
+      def after_the_block; end
+
+      recorder = CodeTracer::PureRubyRecorder.new(#{@trace_dir.inspect})
+      recorder.trace_block do
+        inside_the_block # on
+      end
+      after = recorder.tracing # off
+      after_the_block # off
+      puts after.inspect # off
+      recorder.flush_trace # off
+    RUBY
+    assert status.success?, stderr
+
+    trace = trace_in(@trace_dir)
+    assert_equal ['inside_the_block'], call_names(trace), 'only the call made inside the block is recorded'
+    steps = script_step_lines(trace)
+    assert_empty steps & marked_lines('# off'), 'no line after the block is recorded'
+    assert_empty marked_lines('# on') - steps, "control: the block's lines are recorded"
+    assert_equal "false\n", stdout, '`tracing` once the block has returned'
+  end
+
+  # As examples/selective_tracing_pure.rb shows: what runs after `stop` is
+  # not recorded, what runs after the next `start` is, and `tracing` tells
+  # which. A line marked `# on` runs while recording is on, one marked
+  # `# off` after a `stop`.
+  def test_stop_ends_recording_until_the_next_start
+    stdout, stderr, status = run_script(<<~RUBY)
+      def first_window; end
+      def while_stopped; end
+      def second_window; end
+      def after_the_last_stop; end
+
+      recorder = CodeTracer::PureRubyRecorder.new(#{@trace_dir.inspect})
+      states = []
+      recorder.start
+      first_window # on
+      recorder.stop
+      states << recorder.tracing # off
+      while_stopped # off
+      recorder.start
+      states << recorder.tracing # on
+      second_window # on
+      recorder.stop
+      states << recorder.tracing # off
+      after_the_last_stop # off
+      puts states.inspect # off
+      recorder.flush_trace # off
+    RUBY
+    assert status.success?, stderr
+
+    trace = trace_in(@trace_dir)
+    assert_equal %w[first_window second_window], call_names(trace),
+                 'calls are recorded from each start to the next stop, and only then'
+    steps = script_step_lines(trace)
+    assert_empty steps & marked_lines('# off'), 'no line after a stop is recorded'
+    assert_empty marked_lines('# on') - steps, 'control: the lines after each start are recorded'
+    assert_equal "[false, true, false]\n", stdout, '`tracing` after stop, start and stop again'
+  end
+
   def test_record_event_places_output_at_the_location_it_is_given
     stdout, stderr, status = run_script(<<~'RUBY'.sub('TRACE_DIR', @trace_dir.inspect))
       recorder = CodeTracer::PureRubyRecorder.new(TRACE_DIR)
@@ -161,8 +257,7 @@ class PureRecorderLibraryTest < Minitest::Test
     assert_equal "2\n", stdout
 
     trace = trace_in(@trace_dir)
-    functions = trace.filter_map { |event| event.dig('Function', 'name') }
-    calls = trace.filter_map { |event| functions.fetch(event['Call']['function_id']) if event.key?('Call') }
+    calls = call_names(trace)
     returns = trace.count { |event| event.key?('Return') }
     assert_equal ['increment'], calls
     assert_equal calls.length, returns, 'every Return pairs with a recorded Call'

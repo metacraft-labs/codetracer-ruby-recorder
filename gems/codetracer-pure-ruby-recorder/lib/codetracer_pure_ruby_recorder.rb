@@ -496,11 +496,34 @@ module CodeTracer
     end
 
     def start
+      # Set before the tracepoints are enabled: the callbacks they fire
+      # re-enable them only while it is set (see `stop`).
+      @active = true
       ::CodeTracer::KernelPatches.install(self)
       enable_tracepoints
     end
 
+    # End recording: nothing that runs after `stop` returns is recorded until
+    # the next `start`, and `tracing` is false.
+    #
+    # `TracePoint#disable` is Ruby code (`<internal:trace_point>`, see
+    # https://docs.ruby-lang.org/en/3.3/TracePoint.html#method-i-disable), so
+    # each call to it, like each line of this method, fires events on the
+    # tracepoints still enabled. Every callback ends with
+    # `enable_tracepoints`, which would switch them all back on, and the
+    # recorder would go on recording after `stop` returned. So would a
+    # callback that another thread is in the middle of when `stop` runs.
+    # Once `@active` is cleared, `enable_tracepoints` does nothing until the
+    # next `start`, so the first callback that runs leaves every tracepoint
+    # off.
+    #
+    # One case remains open: a callback that is already past that check when
+    # `stop` runs (on another thread, or interrupted by a signal handler that
+    # calls `stop`) still switches the tracepoints back on, and `tracing`
+    # reads true, until the next event. That event is recorded, and its
+    # callback leaves every tracepoint off.
     def stop
+      @active = false
       disable_tracepoints
       ::CodeTracer::KernelPatches.uninstall(self)
     end
@@ -524,6 +547,10 @@ module CodeTracer
     private
 
     def enable_tracepoints
+      # From `stop` to the next `start`, a callback must not resume recording
+      # (see `stop`).
+      return unless @active
+
       @calls_tracepoint.enable
       @return_tracepoint.enable
       @raise_tracepoint.enable
