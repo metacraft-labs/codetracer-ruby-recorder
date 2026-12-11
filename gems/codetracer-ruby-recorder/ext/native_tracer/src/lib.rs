@@ -410,6 +410,19 @@ fn should_ignore_path(path: &str) -> bool {
     PATTERNS.iter().any(|p| path.contains(p))
 }
 
+/// Whether the event belongs to one of the recorder's own frames, judged by
+/// its receiver: a `CodeTracer::RubyRecorder`, whose `start`, `stop`,
+/// `record_event` and `flush_trace` run on the traced program's thread, or a
+/// `CodeTracerNativeRecorder`.
+///
+/// The recorder's frames are recognised by receiver, and by source path in
+/// [`should_ignore_path`], never by method name. A program's own method named
+/// `start`, `stop`, `flush_trace`, `record_event`, `enable_tracing` or
+/// `disable_tracing` (an `Engine#start`, a `Server#stop`) is one of the
+/// program's calls like any other. Filtering those names dropped its call and
+/// return events, so the call was missing from the trace and its body was
+/// recorded in the caller's frame; the pure-Ruby oracle, which filters by
+/// path only, records it.
 unsafe fn should_ignore_receiver(arg: *mut rb_trace_arg_t) -> bool {
     let self_val = rb_tracearg_self(arg);
     if NIL_P(self_val) {
@@ -417,17 +430,6 @@ unsafe fn should_ignore_receiver(arg: *mut rb_trace_arg_t) -> bool {
     }
     let class_name = cstr_to_string(rb_obj_classname(self_val)).unwrap_or_default();
     class_name == "CodeTracer::RubyRecorder" || class_name == "CodeTracerNativeRecorder"
-}
-
-unsafe fn should_ignore_method(arg: *mut rb_trace_arg_t) -> bool {
-    let mid = rb_tracearg_callee_id(arg);
-    let Some(name) = cstr_to_string(rb_id2name(rb_sym2id(mid))) else {
-        return false;
-    };
-    matches!(
-        name.as_str(),
-        "start" | "stop" | "flush_trace" | "record_event" | "enable_tracing" | "disable_tracing"
-    )
 }
 
 // Legacy tree-based helpers (value_type_id, struct_value, to_value) have been
@@ -1260,9 +1262,6 @@ unsafe fn handle_traced_event(recorder: &mut Recorder, arg: *mut rb_trace_arg_t)
     // writer, and the cheapest way to keep Ruby out from under the lock is to
     // do as much as possible outside it.
     let ev: rb_event_flag_t = rb_tracearg_event_flag(arg);
-    if ((ev & RUBY_EVENT_CALL) != 0 || (ev & RUBY_EVENT_RETURN) != 0) && should_ignore_method(arg) {
-        return;
-    }
     let path = rstring_checked_or_empty(rb_tracearg_path(arg));
     let line = ruby_integer_to_i64(rb_tracearg_lineno(arg)).unwrap_or(0);
     if should_ignore_path(&path) || should_ignore_receiver(arg) {
