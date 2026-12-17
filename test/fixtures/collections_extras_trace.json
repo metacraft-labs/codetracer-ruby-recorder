@@ -337,6 +337,27 @@
     }
   },
   {
+    "Function": {
+      "path_id": 1,
+      "line": 7,
+      "name": "block in <main>"
+    }
+  },
+  {
+    "Call": {
+      "function_id": 1,
+      "args": [
+
+      ]
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 7
+    }
+  },
+  {
     "VariableName": "acc"
   },
   {
@@ -526,6 +547,48 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 7
+    }
+  },
+  {
+    "VariableName": "<return_value>"
+  },
+  {
+    "Value": {
+      "variable_id": 12,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 1
+      }
+    }
+  },
+  {
+    "Return": {
+      "return_value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 1
+      }
+    }
+  },
+  {
+    "Call": {
+      "function_id": 1,
+      "args": [
+
+      ]
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 7
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 10,
       "place": -1
@@ -706,6 +769,45 @@
         "kind": "None",
         "type_id": 4
       }
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 7
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 12,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 3
+      }
+    }
+  },
+  {
+    "Return": {
+      "return_value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 3
+      }
+    }
+  },
+  {
+    "Call": {
+      "function_id": 1,
+      "args": [
+
+      ]
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 7
     }
   },
   {
@@ -892,6 +994,45 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 7
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 12,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 6
+      }
+    }
+  },
+  {
+    "Return": {
+      "return_value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 6
+      }
+    }
+  },
+  {
+    "Call": {
+      "function_id": 1,
+      "args": [
+
+      ]
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 7
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 10,
       "place": -1
@@ -1075,6 +1216,45 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 7
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 12,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 10
+      }
+    }
+  },
+  {
+    "Return": {
+      "return_value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 10
+      }
+    }
+  },
+  {
+    "Call": {
+      "function_id": 1,
+      "args": [
+
+      ]
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 7
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 10,
       "place": -1
@@ -1254,6 +1434,31 @@
       "value": {
         "kind": "None",
         "type_id": 4
+      }
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 7
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 12,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 15
+      }
+    }
+  },
+  {
+    "Return": {
+      "return_value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 15
       }
     }
   },
@@ -2396,7 +2601,7 @@
       "from": {
         "kind": "FunctionReturn",
         "data": {
-          "call_key": -1
+          "call_key": 5
         }
       }
     }

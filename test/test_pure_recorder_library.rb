@@ -168,7 +168,10 @@ class PureRecorderLibraryTest < Minitest::Test
     assert status.success?, stderr
 
     trace = trace_in(@trace_dir)
-    assert_equal ['inside_the_block'], call_names(trace), 'only the call made inside the block is recorded'
+    # The block given to `trace_block` is itself a recorded frame (a block
+    # runs in a frame of its own): it encloses the one call made inside it.
+    assert_equal ['block in <main>', 'inside_the_block'], call_names(trace),
+                 'only the block and the call made inside it are recorded'
     steps = script_step_lines(trace)
     assert_empty steps & marked_lines('# off'), 'no line after the block is recorded'
     assert_empty marked_lines('# on') - steps, "control: the block's lines are recorded"

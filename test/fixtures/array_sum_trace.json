@@ -309,6 +309,25 @@
     }
   },
   {
+    "Function": {
+      "path_id": 1,
+      "line": 3,
+      "name": "block in sum"
+    }
+  },
+  {
+    "Call": {
+      "function_id": 2,
+      "args": []
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 3
+    }
+  },
+  {
     "VariableName": "n"
   },
   {
@@ -381,6 +400,46 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 5
+    }
+  },
+  {
+    "VariableName": "<return_value>"
+  },
+  {
+    "Value": {
+      "variable_id": 4,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 1
+      }
+    }
+  },
+  {
+    "Return": {
+      "return_value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 1
+      }
+    }
+  },
+  {
+    "Call": {
+      "function_id": 2,
+      "args": []
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 3
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -450,6 +509,43 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 5
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 4,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 3
+      }
+    }
+  },
+  {
+    "Return": {
+      "return_value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 3
+      }
+    }
+  },
+  {
+    "Call": {
+      "function_id": 2,
+      "args": []
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 3
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -521,6 +617,31 @@
   {
     "Step": {
       "path_id": 1,
+      "line": 5
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 4,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 6
+      }
+    }
+  },
+  {
+    "Return": {
+      "return_value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 6
+      }
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
       "line": 6
     }
   },
@@ -576,9 +697,6 @@
       "path_id": 1,
       "line": 7
     }
-  },
-  {
-    "VariableName": "<return_value>"
   },
   {
     "Value": {

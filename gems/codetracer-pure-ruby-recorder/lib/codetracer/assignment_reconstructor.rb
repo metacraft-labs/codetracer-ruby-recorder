@@ -367,8 +367,9 @@ module CodeTracer
       # was observed, or -1 when no method call has been recorded yet.
       # That is not always the producing call: for example, when the
       # producing call made recorded calls of its own it names the last
-      # of those, and when the producing call is not recorded (a block,
-      # a C method) it names an earlier call.
+      # of those (a block it yielded to is such a call), and when the
+      # producing call is not recorded (a C method) it names an earlier
+      # call.
       if rhs.match?(/[A-Za-z_][A-Za-z0-9_]*\s*\(.*\)\s*\z/)
         return RValueShape.function_return(@last_call_key)
       end

@@ -210,6 +210,25 @@
     }
   },
   {
+    "Function": {
+      "path_id": 1,
+      "line": 19,
+      "name": "block in with_yield"
+    }
+  },
+  {
+    "Call": {
+      "function_id": 2,
+      "args": []
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 19
+    }
+  },
+  {
     "VariableName": "x"
   },
   {
@@ -256,6 +275,25 @@
     }
   },
   {
+    "Function": {
+      "path_id": 1,
+      "line": 55,
+      "name": "block in <main>"
+    }
+  },
+  {
+    "Call": {
+      "function_id": 3,
+      "args": []
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 55
+    }
+  },
+  {
     "VariableName": "n"
   },
   {
@@ -288,6 +326,85 @@
         "type_id": 0,
         "i": 1
       }
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 55
+    }
+  },
+  {
+    "VariableName": "<return_value>"
+  },
+  {
+    "Value": {
+      "variable_id": 4,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 1
+      }
+    }
+  },
+  {
+    "Return": {
+      "return_value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 1
+      }
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 21
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 4,
+      "value": {
+        "kind": "Sequence",
+        "type_id": 6,
+        "elements": [
+          {
+            "kind": "Int",
+            "type_id": 0,
+            "i": 1
+          }
+        ],
+        "is_slice": false
+      }
+    }
+  },
+  {
+    "Return": {
+      "return_value": {
+        "kind": "Sequence",
+        "type_id": 6,
+        "elements": [
+          {
+            "kind": "Int",
+            "type_id": 0,
+            "i": 1
+          }
+        ],
+        "is_slice": false
+      }
+    }
+  },
+  {
+    "Call": {
+      "function_id": 2,
+      "args": []
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 19
     }
   },
   {
@@ -340,6 +457,18 @@
     }
   },
   {
+    "Call": {
+      "function_id": 3,
+      "args": []
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 55
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -369,6 +498,92 @@
         "type_id": 0,
         "i": 2
       }
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 55
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 4,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 4
+      }
+    }
+  },
+  {
+    "Return": {
+      "return_value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 4
+      }
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 21
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 4,
+      "value": {
+        "kind": "Sequence",
+        "type_id": 6,
+        "elements": [
+          {
+            "kind": "Int",
+            "type_id": 0,
+            "i": 1
+          },
+          {
+            "kind": "Int",
+            "type_id": 0,
+            "i": 4
+          }
+        ],
+        "is_slice": false
+      }
+    }
+  },
+  {
+    "Return": {
+      "return_value": {
+        "kind": "Sequence",
+        "type_id": 6,
+        "elements": [
+          {
+            "kind": "Int",
+            "type_id": 0,
+            "i": 1
+          },
+          {
+            "kind": "Int",
+            "type_id": 0,
+            "i": 4
+          }
+        ],
+        "is_slice": false
+      }
+    }
+  },
+  {
+    "Call": {
+      "function_id": 2,
+      "args": []
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 19
     }
   },
   {
@@ -426,6 +641,18 @@
     }
   },
   {
+    "Call": {
+      "function_id": 3,
+      "args": []
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 55
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -454,6 +681,90 @@
         "kind": "Int",
         "type_id": 0,
         "i": 3
+      }
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 55
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 4,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 9
+      }
+    }
+  },
+  {
+    "Return": {
+      "return_value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 9
+      }
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 21
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 4,
+      "value": {
+        "kind": "Sequence",
+        "type_id": 6,
+        "elements": [
+          {
+            "kind": "Int",
+            "type_id": 0,
+            "i": 1
+          },
+          {
+            "kind": "Int",
+            "type_id": 0,
+            "i": 4
+          },
+          {
+            "kind": "Int",
+            "type_id": 0,
+            "i": 9
+          }
+        ],
+        "is_slice": false
+      }
+    }
+  },
+  {
+    "Return": {
+      "return_value": {
+        "kind": "Sequence",
+        "type_id": 6,
+        "elements": [
+          {
+            "kind": "Int",
+            "type_id": 0,
+            "i": 1
+          },
+          {
+            "kind": "Int",
+            "type_id": 0,
+            "i": 4
+          },
+          {
+            "kind": "Int",
+            "type_id": 0,
+            "i": 9
+          }
+        ],
+        "is_slice": false
       }
     }
   },
@@ -495,9 +806,6 @@
       "path_id": 1,
       "line": 23
     }
-  },
-  {
-    "VariableName": "<return_value>"
   },
   {
     "Value": {
@@ -593,7 +901,7 @@
   },
   {
     "Call": {
-      "function_id": 2,
+      "function_id": 4,
       "args": [
         {
           "variable_id": 0,
@@ -683,6 +991,18 @@
     }
   },
   {
+    "Call": {
+      "function_id": 3,
+      "args": []
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 56
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -715,6 +1035,43 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 56
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 4,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 11
+      }
+    }
+  },
+  {
+    "Return": {
+      "return_value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 11
+      }
+    }
+  },
+  {
+    "Call": {
+      "function_id": 3,
+      "args": []
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 56
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -743,6 +1100,31 @@
         "kind": "Int",
         "type_id": 0,
         "i": 20
+      }
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 56
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 4,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 21
+      }
+    }
+  },
+  {
+    "Return": {
+      "return_value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 21
       }
     }
   },
@@ -799,7 +1181,7 @@
   },
   {
     "Call": {
-      "function_id": 3,
+      "function_id": 5,
       "args": [
         {
           "variable_id": 0,
@@ -889,6 +1271,25 @@
     }
   },
   {
+    "Function": {
+      "path_id": 1,
+      "line": 30,
+      "name": "block in proc_return_demo"
+    }
+  },
+  {
+    "Call": {
+      "function_id": 6,
+      "args": []
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 30
+    }
+  },
+  {
     "Step": {
       "path_id": 1,
       "line": 30
@@ -911,6 +1312,29 @@
         "kind": "Struct",
         "type_id": 10,
         "field_values": []
+      }
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 30
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 4,
+      "value": {
+        "kind": "None",
+        "type_id": 4
+      }
+    }
+  },
+  {
+    "Return": {
+      "return_value": {
+        "kind": "None",
+        "type_id": 4
       }
     }
   },
@@ -967,7 +1391,7 @@
   },
   {
     "Call": {
-      "function_id": 4,
+      "function_id": 7,
       "args": [
         {
           "variable_id": 0,
@@ -1078,6 +1502,25 @@
     }
   },
   {
+    "Function": {
+      "path_id": 1,
+      "line": 37,
+      "name": "block in lambda_return_demo"
+    }
+  },
+  {
+    "Call": {
+      "function_id": 8,
+      "args": []
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 37
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 2,
       "place": -1
@@ -1141,6 +1584,31 @@
   {
     "Step": {
       "path_id": 1,
+      "line": 37
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 4,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 10
+      }
+    }
+  },
+  {
+    "Return": {
+      "return_value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 10
+      }
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
       "line": 39
     }
   },
@@ -1157,7 +1625,7 @@
       "from": {
         "kind": "FunctionReturn",
         "data": {
-          "call_key": 4
+          "call_key": 14
         }
       }
     }
@@ -1245,7 +1713,7 @@
   },
   {
     "Call": {
-      "function_id": 5,
+      "function_id": 9,
       "args": [
         {
           "variable_id": 0,
@@ -1502,6 +1970,25 @@
     }
   },
   {
+    "Function": {
+      "path_id": 1,
+      "line": 43,
+      "name": "block in arity_demo"
+    }
+  },
+  {
+    "Call": {
+      "function_id": 10,
+      "args": []
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 43
+    }
+  },
+  {
     "VariableName": "a"
   },
   {
@@ -1635,6 +2122,55 @@
   {
     "Step": {
       "path_id": 1,
+      "line": 43
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 4,
+      "value": {
+        "kind": "Sequence",
+        "type_id": 6,
+        "elements": [
+          {
+            "kind": "Int",
+            "type_id": 0,
+            "i": 1
+          },
+          {
+            "kind": "Int",
+            "type_id": 0,
+            "i": 2
+          }
+        ],
+        "is_slice": false
+      }
+    }
+  },
+  {
+    "Return": {
+      "return_value": {
+        "kind": "Sequence",
+        "type_id": 6,
+        "elements": [
+          {
+            "kind": "Int",
+            "type_id": 0,
+            "i": 1
+          },
+          {
+            "kind": "Int",
+            "type_id": 0,
+            "i": 2
+          }
+        ],
+        "is_slice": false
+      }
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
       "line": 47
     }
   },
@@ -1651,7 +2187,7 @@
       "from": {
         "kind": "FunctionReturn",
         "data": {
-          "call_key": 5
+          "call_key": 16
         }
       }
     }

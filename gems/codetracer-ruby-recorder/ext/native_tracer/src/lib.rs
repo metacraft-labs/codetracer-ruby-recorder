@@ -1,5 +1,6 @@
 #![allow(clippy::missing_safety_doc)]
 
+use std::collections::HashMap;
 use std::sync::Mutex;
 use std::{
     ffi::CStr,
@@ -25,13 +26,15 @@ use rb_sys::{
     rb_eIOError, rb_event_flag_t, rb_event_hook_flag_t, rb_event_hook_func_t, rb_funcall,
     rb_gc_register_address, rb_gc_unregister_address, rb_hash_aref, rb_id2name, rb_id2sym,
     rb_intern, rb_intern2, rb_method_boundp, rb_method_call, rb_mod_name, rb_num2dbl, rb_num2long,
-    rb_num2ull, rb_obj_class, rb_obj_classname, rb_obj_is_kind_of, rb_protect, rb_raise,
-    rb_remove_event_hook_with_data, rb_set_errinfo, rb_string_value_cstr, rb_sym2id,
-    rb_thread_current, rb_trace_arg_t, rb_tracearg_binding, rb_tracearg_callee_id,
-    rb_tracearg_event_flag, rb_tracearg_lineno, rb_tracearg_path, rb_tracearg_raised_exception,
-    rb_tracearg_return_value, rb_tracearg_self, rb_ull2inum, rb_utf8_str_new, Qfalse, Qnil, Qtrue,
-    ID, NIL_P, RARRAY_LEN, RB_FLOAT_TYPE_P, RB_INTEGER_TYPE_P, RB_SYMBOL_P, RB_TYPE_P, RSTRING_LEN,
-    RSTRING_PTR, RUBY_EVENT_CALL, RUBY_EVENT_LINE, RUBY_EVENT_RAISE, RUBY_EVENT_RETURN, VALUE,
+    rb_num2ull, rb_obj_class, rb_obj_classname, rb_obj_is_kind_of, rb_profile_frame_label,
+    rb_profile_frames, rb_protect, rb_raise, rb_remove_event_hook_with_data, rb_set_errinfo,
+    rb_string_value_cstr, rb_sym2id, rb_thread_current, rb_trace_arg_t, rb_tracearg_binding,
+    rb_tracearg_callee_id, rb_tracearg_event_flag, rb_tracearg_lineno, rb_tracearg_method_id,
+    rb_tracearg_path, rb_tracearg_raised_exception, rb_tracearg_return_value, rb_tracearg_self,
+    rb_ull2inum, rb_utf8_str_new, Qfalse, Qnil, Qtrue, ID, NIL_P, RARRAY_LEN, RB_FLOAT_TYPE_P,
+    RB_INTEGER_TYPE_P, RB_SYMBOL_P, RB_TYPE_P, RSTRING_LEN, RSTRING_PTR, RUBY_EVENT_B_CALL,
+    RUBY_EVENT_B_RETURN, RUBY_EVENT_CALL, RUBY_EVENT_LINE, RUBY_EVENT_RAISE, RUBY_EVENT_RETURN,
+    VALUE,
 };
 
 use tracer_lock::{protect, GuardedTracer, RubyRaised};
@@ -370,6 +373,18 @@ struct RecorderData {
     string_type_id: TypeId,
     symbol_type_id: TypeId,
     error_type_id: TypeId,
+    /// Per thread (keyed like `last_thread_id`), one entry per `b_call` the
+    /// hook handled, innermost last: `true` when it registered a call for
+    /// it, `false` for the body of a `define_method` method, whose frame its
+    /// `call` already opened.  Each `b_return` pops its block's entry, so a
+    /// block's return is registered exactly when its call was, and a
+    /// `b_return` with no handled `b_call` (recording started inside that
+    /// block) registers nothing instead of closing an enclosing frame.
+    block_frames: HashMap<u64, Vec<bool>>,
+    /// Set by a `call` whose frame is a block's (a `define_method` method,
+    /// see [`frame_is_block`]); the very next event MRI fires is the `b_call`
+    /// for that same frame, which must not open a second one.
+    bmethod_call_pending: bool,
 }
 
 struct Recorder {
@@ -491,6 +506,8 @@ unsafe extern "C" fn ruby_recorder_alloc(klass: VALUE) -> VALUE {
             string_type_id: TypeId::default(),
             symbol_type_id: TypeId::default(),
             error_type_id: TypeId::default(),
+            block_frames: HashMap::new(),
+            bmethod_call_pending: false,
         },
         out_dir: String::new(),
         streaming_encoder: StreamingValueEncoder::new(),
@@ -553,7 +570,12 @@ unsafe extern "C" fn enable_tracing(self_val: VALUE) -> VALUE {
         >(raw_cb));
         rb_add_event_hook2(
             func,
-            RUBY_EVENT_LINE | RUBY_EVENT_CALL | RUBY_EVENT_RETURN | RUBY_EVENT_RAISE,
+            RUBY_EVENT_LINE
+                | RUBY_EVENT_CALL
+                | RUBY_EVENT_RETURN
+                | RUBY_EVENT_B_CALL
+                | RUBY_EVENT_B_RETURN
+                | RUBY_EVENT_RAISE,
             self_val,
             rb_event_hook_flag_t::RUBY_EVENT_HOOK_FLAG_RAW_ARG,
         );
@@ -1271,6 +1293,101 @@ unsafe extern "C" fn event_hook_raw(data: VALUE, arg: *mut rb_trace_arg_t) {
     recorder.data.in_event_hook = false;
 }
 
+/// The function name of a method's frame: `Class#method`, or the bare method
+/// name when the receiver's class is `Object` (top-level methods).
+///
+/// `rb_obj_classname` reports the real class without dispatching, so an
+/// object that overrides `#class` cannot change the name.
+unsafe fn method_frame_name(self_val: VALUE, mid: ID) -> String {
+    let class_name =
+        cstr_to_string(rb_obj_classname(self_val)).unwrap_or_else(|| "Object".to_string());
+    let name = cstr_to_string(rb_id2name(mid)).unwrap_or_default();
+    if class_name == "Object" {
+        name
+    } else {
+        format!("{class_name}#{name}")
+    }
+}
+
+/// The function name of a block's frame, following MRI's own label for it:
+/// `block in <enclosing method>`, with the method named the way
+/// [`method_frame_name`] names that method's own frame (`block in
+/// apply_twice`, `block in Greeter#greet`), and `block in <main>` at the top
+/// level (`<class:Name>` / `<module:Name>` in a class or module body).
+///
+/// For a `b_call`, `rb_tracearg_method_id` is the id of the method the block
+/// is lexically in, and nil outside any method.  MRI also counts nesting
+/// (`block (2 levels) in m`); that is not reproduced, so a block nested in
+/// another block of the same method shares its name.  The pure-Ruby oracle's
+/// `block_frame_name` builds the same names.
+unsafe fn block_frame_name(data: &RecorderData, arg: *mut rb_trace_arg_t) -> String {
+    let self_val = rb_tracearg_self(arg);
+    let mid_sym = rb_tracearg_method_id(arg);
+    if !NIL_P(mid_sym) {
+        return format!(
+            "block in {}",
+            method_frame_name(self_val, rb_sym2id(mid_sym))
+        );
+    }
+    let is_class = RB_TYPE_P(self_val, rb_sys::ruby_value_type::RUBY_T_CLASS);
+    let is_module = RB_TYPE_P(self_val, rb_sys::ruby_value_type::RUBY_T_MODULE);
+    if self_val == data.main_receiver || !(is_class || is_module) {
+        return "block in <main>".to_string();
+    }
+    let kind = if is_class { "class" } else { "module" };
+    let name = rb_mod_name(self_val);
+    let text = if NIL_P(name) {
+        protect(|| rstring_lossy(rb_any_to_s(self_val))).unwrap_or_default()
+    } else {
+        rstring_lossy(name)
+    };
+    format!("block in <{kind}:{text}>")
+}
+
+/// Whether the frame the current event belongs to is a block's.
+///
+/// For a `call` event that means the method is implemented by a block
+/// (`define_method`).  MRI fires `call` and then `b_call` for such a
+/// method's single frame, so the `b_call` must not open a second frame.
+/// `rb_profile_frames(0, ..)` is the topmost Ruby frame, which during an
+/// event hook is the traced one, and its label is MRI's frame label (`block
+/// in <class:Greeter>` for such a method, the method's name for a `def`).
+/// The pure-Ruby oracle applies the same test to `caller_locations`' label.
+unsafe fn frame_is_block() -> bool {
+    let mut frame: VALUE = Qnil.into();
+    let mut line: c_int = 0;
+    if rb_profile_frames(0, 1, &mut frame, &mut line) < 1 {
+        return false;
+    }
+    let label = rb_profile_frame_label(frame);
+    if NIL_P(label) || !RB_TYPE_P(label, rb_sys::ruby_value_type::RUBY_T_STRING) {
+        return false;
+    }
+    // Compared in place: this runs on every `call`, and the label is a
+    // T_STRING, so its buffer is read directly with no allocation.
+    const PREFIX: &[u8] = b"block ";
+    let ptr = RSTRING_PTR(label) as *const u8;
+    let len = RSTRING_LEN(label) as usize;
+    !ptr.is_null() && len >= PREFIX.len() && std::slice::from_raw_parts(ptr, PREFIX.len()) == PREFIX
+}
+
+/// The exit of a method or block frame: a step on the line it returns from,
+/// its return value, and the return that closes the frame.
+unsafe fn register_frame_return(
+    data: &mut RecorderData,
+    writer: &mut dyn TraceWriter,
+    encoder: &mut StreamingValueEncoder,
+    arg: *mut rb_trace_arg_t,
+    path: &str,
+    line: i64,
+) {
+    TraceWriter::register_step(writer, Path::new(path), Line(line));
+    let ret = rb_tracearg_return_value(arg);
+    let cbor = encode_ruby_value_to_cbor(data, writer, encoder, ret);
+    TraceWriter::register_variable_cbor(writer, "<return_value>", &cbor);
+    TraceWriter::register_return_cbor(writer, &cbor);
+}
+
 /// The body of the event hook, with `in_event_hook` already armed.
 ///
 /// Split out so the flag is restored on exactly one path.  Every early return
@@ -1319,6 +1436,9 @@ unsafe fn handle_traced_event(recorder: &mut Recorder, arg: *mut rb_trace_arg_t)
         }
 
         let encoder = &mut *streaming_encoder;
+        // Only the event right after a `define_method` method's `call` (its
+        // own `b_call`) may consume this; any other event clears it.
+        let bmethod_body = std::mem::replace(&mut data.bmethod_call_pending, false);
 
         if (ev & RUBY_EVENT_LINE) != 0 {
             let binding = rb_tracearg_binding(arg);
@@ -1401,10 +1521,7 @@ unsafe fn handle_traced_event(recorder: &mut Recorder, arg: *mut rb_trace_arg_t)
             } = params;
             let mut args = vec![self_arg];
             args.extend(param_args);
-            let mut name = cstr_to_string(rb_id2name(mid)).unwrap_or_default();
-            if class_name != "Object" {
-                name = format!("{class_name}#{name}");
-            }
+            let name = method_frame_name(self_val, mid);
             let fid = TraceWriter::ensure_function_id(writer, &name, Path::new(&path), Line(line));
             // Call-entry ordering (CTFS frame attribution): `register_call`
             // FIRST, then the callee's definition-line step, then the
@@ -1432,12 +1549,46 @@ unsafe fn handle_traced_event(recorder: &mut Recorder, arg: *mut rb_trace_arg_t)
                 TraceWriter::register_variable_cbor(writer, param_name, param_cbor);
             }
             TraceWriter::register_variable_cbor(writer, "self", &self_cbor);
+            data.bmethod_call_pending = frame_is_block();
+        } else if (ev & RUBY_EVENT_B_CALL) != 0 {
+            // A block, proc or lambda runs in a frame of its own, one level
+            // below the frame that invoked it, exactly like a method: a
+            // debugger's Step Into from `callback.call(value)` or `yield`
+            // enters it one frame deeper, and Step Over from that line does
+            // not stop inside it.  Recorded in the `call` arm's order (see
+            // the call-entry ordering comment there): `register_call` FIRST,
+            // then the step on the block's line, which becomes the block's
+            // entry step at the block's depth.
+            //
+            // The call carries no arguments.  The method-parameter lookup of
+            // the `call` arm is keyed on a METHOD (`instance_method(mid)`),
+            // and for a block `mid` is the enclosing method, whose
+            // parameters are not the block's.  The block's own parameter
+            // list (`TracePoint#parameters`) has no C API, so it cannot be
+            // read here.  Nothing is lost: the parameters are locals of the
+            // block from its first line, and every LINE step records all of
+            // the block's locals, parameters included.  The pure-Ruby oracle
+            // records block calls the same way.
+            let frames = data.block_frames.entry(thread_id).or_default();
+            frames.push(!bmethod_body);
+            if !bmethod_body {
+                let name = block_frame_name(data, arg);
+                let fid =
+                    TraceWriter::ensure_function_id(writer, &name, Path::new(&path), Line(line));
+                TraceWriter::register_call(writer, fid, vec![]);
+                TraceWriter::register_step(writer, Path::new(&path), Line(line));
+            }
+        } else if (ev & RUBY_EVENT_B_RETURN) != 0 {
+            let recorded = data
+                .block_frames
+                .get_mut(&thread_id)
+                .and_then(|frames| frames.pop())
+                .unwrap_or(false);
+            if recorded {
+                register_frame_return(data, writer, encoder, arg, &path, line);
+            }
         } else if (ev & RUBY_EVENT_RETURN) != 0 {
-            TraceWriter::register_step(writer, Path::new(&path), Line(line));
-            let ret = rb_tracearg_return_value(arg);
-            let cbor = encode_ruby_value_to_cbor(data, writer, encoder, ret);
-            TraceWriter::register_variable_cbor(writer, "<return_value>", &cbor);
-            TraceWriter::register_return_cbor(writer, &cbor);
+            register_frame_return(data, writer, encoder, arg, &path, line);
         } else if (ev & RUBY_EVENT_RAISE) != 0 {
             let exc = rb_tracearg_raised_exception(arg);
             let msg = value_to_string_exception_safe(data, exc);

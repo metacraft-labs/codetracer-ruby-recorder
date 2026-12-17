@@ -216,6 +216,16 @@ module CodeTracer
       @out_dir = out_dir
       @debug = debug
       @call_depth = 0
+      # Per thread, one entry per `:b_call` this recorder tracked, innermost
+      # last: true when it recorded a Call for it, false for the body of a
+      # `define_method` method, whose frame its `:call` already opened. Each
+      # `:b_return` pops its block's entry, so a block return is recorded
+      # exactly when its call was, and a `:b_return` with no tracked
+      # `:b_call` (recording started inside that block) is ignored.
+      @block_frames = {}
+      # Set by a `:call` whose frame is a block's (see `record_call`): the
+      # next `:b_call` enters that same frame.
+      @bmethod_call_pending = false
       @record.debug = debug if @record.respond_to?(:debug=)
       # Assignment-event reconstructor.  We attach a variable
       # resolver that delegates id minting to TraceRecord so the
@@ -238,7 +248,10 @@ module CodeTracer
     def setup_tracepoints
       @calls_tracepoint = TracePoint.new(:call) do |tp|
         disable_tracepoints
-        record_call(tp)
+        # MRI's label of the frame being entered (the traced frame, the one
+        # this callback runs above): `block in ...` when the method is
+        # implemented by a block.
+        record_call(tp, caller_locations(1, 1)&.first&.label)
         enable_tracepoints
       end
 
@@ -260,14 +273,9 @@ module CodeTracer
         enable_tracepoints
       end
 
-      # Emit BindVariable + Assignment events for block
-      # parameters when a block is entered (`xs.each do |x| ... end`).
-      # The MRI `:call` tracepoint does *not* fire on blocks; only
-      # `:b_call` does, so without this we'd miss block-arg binding
-      # entirely.  We classify block parameter binding as
-      # `RValue::Compound([])` for now — the actual value flows in
-      # via the enclosing iterator's call args, and the db-backend
-      # correlates them via the call site manifest.
+      # A block, proc or lambda is entered and left: record its frame
+      # (`record_block_call` / `record_block_return`). The MRI `:call`
+      # tracepoint does *not* fire on blocks; only `:b_call` does.
       @block_call_tracepoint = TracePoint.new(:b_call) do |tp|
         disable_tracepoints
         record_block_call(tp)
@@ -281,8 +289,39 @@ module CodeTracer
       end
     end
 
+    # A block, proc or lambda runs in a frame of its own, one level below
+    # the frame that invoked it, exactly like a method: a debugger's Step
+    # Into from `callback.call(value)` or `yield` enters it one frame deeper,
+    # and Step Over from that line does not stop inside it. So its entry is
+    # recorded as a Call, in the same order as `record_call` (the Call, then
+    # the Step on the block's line, which becomes its entry step), and its
+    # exit as a Return by `record_block_return`. The production recorder's
+    # `b_call` arm (`ext/native_tracer/src/lib.rs`) emits the same events.
+    #
+    # The Call carries no arguments. The block's parameters are in scope
+    # from its first line, and every LINE step records all of the block's
+    # locals, parameters included, so they are not lost. The production
+    # recorder cannot read a block's parameter list from its event hook (the
+    # C API has no `TracePoint#parameters`), and the method-parameter lookup
+    # it uses for a `:call` is keyed on the enclosing METHOD, whose
+    # parameters are not the block's; recording none here keeps the two
+    # recorders' call records equal.
+    #
+    # A method defined with `define_method` is a block too: MRI fires
+    # `:call` and then `:b_call` for one and the same frame. `record_call`
+    # already opened that frame, so this `:b_call` records nothing.
     def record_block_call(tp)
       return unless self.tracks_call?(tp)
+
+      bmethod_body = @bmethod_call_pending
+      @bmethod_call_pending = false
+      (@block_frames[Thread.current] ||= []).push(!bmethod_body)
+      unless bmethod_body
+        call_key = @record.register_call(tp.path, tp.lineno, block_frame_name(tp), [])
+        @record.register_step(tp.path, tp.lineno)
+        # A value assigned from this block's result names this call.
+        @assignment_reconstructor.note_call(call_key)
+      end
       param_names = tp.parameters.map { |(_kind, name)| name&.to_s }.compact
       return if param_names.empty?
       events = @assignment_reconstructor.on_call(
@@ -296,7 +335,44 @@ module CodeTracer
 
     def record_block_return(tp)
       return unless self.tracks_call?(tp)
+
+      @bmethod_call_pending = false
+      recorded = @block_frames[Thread.current]&.pop
+      register_frame_return(tp) if recorded
       @assignment_reconstructor.on_return(tp.binding, tp.path)
+    end
+
+    # A block frame's function name follows MRI's own label for it:
+    # `block in <enclosing method>`, the method named the way `record_call`
+    # names that method's own frame (`apply_twice`, `Greeter#greet`), and
+    # `block in <main>` at the top level (`<class:Name>` / `<module:Name>`
+    # in a class or module body). MRI also counts nesting
+    # (`block (2 levels) in m`); that is not reproduced, so a block nested
+    # in another block of the same method shares its name.
+    def block_frame_name(tp)
+      "block in #{enclosing_frame_name(tp)}"
+    end
+
+    def enclosing_frame_name(tp)
+      return method_frame_name(tp.self, tp.method_id) if tp.method_id
+
+      receiver = tp.self
+      receiver_class = CORE_CLASS.bind_call(receiver)
+      if CORE_EQUAL.bind_call(receiver_class, Class)
+        "<class:#{CORE_MODULE_NAME.bind_call(receiver) || CORE_IDENTITY.bind_call(receiver)}>"
+      elsif CORE_EQUAL.bind_call(receiver_class, Module)
+        "<module:#{CORE_MODULE_NAME.bind_call(receiver) || CORE_IDENTITY.bind_call(receiver)}>"
+      else
+        '<main>'
+      end
+    end
+
+    # A method frame's function name: `Class#method`, or the bare method
+    # name for a receiver of class Object (top-level methods).
+    def method_frame_name(receiver, method_id)
+      module_name = CORE_MODULE_NAME.bind_call(CORE_CLASS.bind_call(receiver))
+      method_name_prefix = module_name == 'Object' ? '' : "#{module_name}#"
+      "#{method_name_prefix}#{method_id}"
     end
 
     # Returns the call's `[name, value]` pairs (`self` first) without
@@ -336,11 +412,14 @@ module CodeTracer
       [[:self, self_value]] + args_after_self
     end
 
-    def record_call(tp)
+    # `frame_label` is MRI's label of the frame being entered. It starts
+    # with `block ` exactly when the method is implemented by a block
+    # (`define_method`); MRI then fires `:b_call` for this same frame next,
+    # and `record_block_call` must not open a second frame for it.
+    def record_call(tp, frame_label = nil)
       if self.tracks_call?(tp)
-        module_name = CORE_MODULE_NAME.bind_call(CORE_CLASS.bind_call(tp.self))
-        method_name_prefix = module_name == 'Object' ? '' :  "#{module_name}#"
-        method_name = "#{method_name_prefix}#{tp.method_id}"
+        @bmethod_call_pending = frame_label.to_s.start_with?('block ')
+        method_name = method_frame_name(tp.self, tp.method_id)
         if @debug
           codetracer_original_puts "call #{method_name} with #{tp.parameters}"
         end
@@ -367,8 +446,7 @@ module CodeTracer
         # parameter so the db-backend can resolve parameter-binding
         # hops as Path A (confidence 1.0) without re-deriving them
         # from the call site.  Block parameters are bound the same
-        # way by `record_block_call` (TracePoint event `:b_call`),
-        # which records no Call.
+        # way by `record_block_call` (TracePoint event `:b_call`).
         param_names = tp.parameters.map { |(_kind, name)| name&.to_s }.compact
         # Notify the reconstructor before draining events so the
         # `last_call_key` it stamps onto FunctionReturn shapes
@@ -389,25 +467,33 @@ module CodeTracer
     end
 
     def record_return(tp)
+      @bmethod_call_pending = false
       if self.tracks_call?(tp) && @call_depth > 0
         @call_depth -= 1
         if @debug
           codetracer_original_puts 'return'
         end
-        return_value = @record.to_value(tp.return_value)
-        @record.register_step(tp.path, tp.lineno)
-        # return value support inspired by existing IDE-s/envs like
-        # Visual Studio/JetBrains IIRC
-        # (Nikola Gamzakov showed me some examples)
-        @record.register_variable("<return_value>", return_value)
-        @record.events << [:Return, ReturnRecord.new(return_value)]
+        register_frame_return(tp)
         # Drop the frame's reconstructor state so the
         # `@frames` hash doesn't grow unbounded.
         @assignment_reconstructor.on_return(tp.binding, tp.path)
       end
     end
 
+    # The exit of a method or block frame: a Step on the line it returns
+    # from, its return value, and the Return that closes the frame.
+    def register_frame_return(tp)
+      return_value = @record.to_value(tp.return_value)
+      @record.register_step(tp.path, tp.lineno)
+      # return value support inspired by existing IDE-s/envs like
+      # Visual Studio/JetBrains IIRC
+      # (Nikola Gamzakov showed me some examples)
+      @record.register_variable("<return_value>", return_value)
+      @record.events << [:Return, ReturnRecord.new(return_value)]
+    end
+
     def record_step(tp)
+      @bmethod_call_pending = false
       if self.tracks_call?(tp)
         @record.register_step(tp.path, tp.lineno)
         # Run the assignment reconstructor BEFORE recording
