@@ -1,0 +1,23 @@
+{
+  "program": "motion_reference",
+  "language": "ruby",
+  "entry": "motion_reference.rb",
+  "files": [
+    "motion_reference.rb",
+    "motion_helper.rb"
+  ],
+  "capabilities": {
+    "closures": true,
+    "exceptions": true,
+    "multi_file": true,
+    "column_aware": true,
+    "async": false
+  },
+  "unsupported": {
+    "async": "C14 is covered by the separate motion_async_reference program, not this one."
+  },
+  "names": {
+    "is_even": "even?",
+    "is_odd": "odd?"
+  }
+}
