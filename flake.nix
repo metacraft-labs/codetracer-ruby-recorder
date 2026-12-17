@@ -16,8 +16,13 @@
     # point from this sibling repo and compiles it to a static lib
     # at cargo build time.  Without the source the build aborts with
     # "Nim FFI entry point not found".
+    # Tracks `agents`, like the JS and Wasm recorders: the writer revision
+    # this recorder is tested against (the one that declares
+    # `trace_writer_register_call_arg` in the C header) is on `agents`, so a
+    # lock that names it under `dev` would be moved back off it by the next
+    # `nix flake update`.
     codetracer-trace-format-nim = {
-      url = "github:metacraft-labs/codetracer-trace-format-nim/dev";
+      url = "github:metacraft-labs/codetracer-trace-format-nim/agents";
       flake = false;
     };
     # Nim packages the Nim FFI library declares as ``requires`` in its

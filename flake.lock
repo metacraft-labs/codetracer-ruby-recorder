@@ -29,7 +29,7 @@
       },
       "original": {
         "owner": "metacraft-labs",
-        "ref": "dev",
+        "ref": "agents",
         "repo": "codetracer-trace-format-nim",
         "type": "github"
       }
