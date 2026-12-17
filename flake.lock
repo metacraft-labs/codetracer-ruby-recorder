@@ -20,11 +20,11 @@
     "codetracer-trace-format-nim": {
       "flake": false,
       "locked": {
-        "lastModified": 1795349301,
-        "narHash": "sha256-aeS/b6NOJ9ZgisvvKnofElABntTS/IF3dDHjDRO7wnc=",
+        "lastModified": 1797513048,
+        "narHash": "sha256-4HCgMsiu2ckFoEmlitCaCbNPWA6yuwEzx9wEttnQGYE=",
         "owner": "metacraft-labs",
         "repo": "codetracer-trace-format-nim",
-        "rev": "df5d2d021c5273b422e9757c18cf465101369961",
+        "rev": "a1fb362b5b195712d06ff050420d9e43b8c68950",
         "type": "github"
       },
       "original": {
