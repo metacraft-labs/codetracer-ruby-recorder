@@ -1022,21 +1022,36 @@ unsafe fn record_variables_streaming(
 // Legacy record_variables has been removed — replaced by
 // record_variables_streaming.
 
+/// The parameters of a call being entered: the `CallRecord.args` entries,
+/// and each parameter's `(name, CBOR)` pair, which the caller registers as a
+/// step variable once the callee's entry step is open.
+#[derive(Default)]
+struct CallParams {
+    args: Vec<FullValueRecord>,
+    values: Vec<(String, Vec<u8>)>,
+}
+
 /// Streaming variant of parameter collection. Encodes each parameter value
-/// directly to CBOR bytes using the streaming encoder, registers it via
-/// `register_variable_cbor`, and returns (name, variable_id) pairs for
-/// constructing `CallRecord.args`.
-unsafe fn collect_and_register_params_streaming(
+/// directly to CBOR bytes using the streaming encoder and stages it on the
+/// writer's pending-call-args buffer (`register_call_arg`).
+///
+/// It deliberately does NOT register the values as step variables. When the
+/// `:call` hook runs, the writer's pending step is still the CALLER's
+/// call-site line, and a variable registered now would attach to that
+/// caller step. The returned `values` are registered by the caller after
+/// `register_call` and the callee's entry `register_step`, so they land on
+/// the callee's first step, where the parameters are in scope.
+unsafe fn collect_call_params_streaming(
     recorder: &mut RecorderData,
     tracer: &mut dyn TraceWriter,
     encoder: &mut StreamingValueEncoder,
     binding: VALUE,
     defined_class: VALUE,
     mid: ID,
-) -> Vec<FullValueRecord> {
+) -> CallParams {
     let method_sym = rb_id2sym(mid);
     if NIL_P(defined_class) || rb_method_boundp(defined_class, mid, 0) == 0 {
-        return Vec::new();
+        return CallParams::default();
     }
     // `Module#instance_method` and `Method#parameters` are both overridable
     // Ruby dispatch; without the parameter list there are simply no args to
@@ -1045,13 +1060,16 @@ unsafe fn collect_and_register_params_streaming(
         let method_obj = rb_funcall(defined_class, recorder.id.instance_method, 1, method_sym);
         rb_funcall(method_obj, recorder.id.parameters, 0)
     }) else {
-        return Vec::new();
+        return CallParams::default();
     };
     if !RB_TYPE_P(params_ary, rb_sys::ruby_value_type::RUBY_T_ARRAY) {
-        return Vec::new();
+        return CallParams::default();
     }
     let params_len = RARRAY_LEN(params_ary) as usize;
-    let mut result = Vec::with_capacity(params_len);
+    let mut result = CallParams {
+        args: Vec::with_capacity(params_len),
+        values: Vec::with_capacity(params_len),
+    };
     for i in 0..params_len {
         let pair = ruby_array_entry(params_ary, i);
         if !RB_TYPE_P(pair, rb_sys::ruby_value_type::RUBY_T_ARRAY) || RARRAY_LEN(pair) < 2 {
@@ -1068,8 +1086,7 @@ unsafe fn collect_and_register_params_streaming(
                 Ok(value) => encode_ruby_value_to_cbor(recorder, tracer, encoder, value),
                 Err(RubyRaised) => encode_encoding_failure(tracer, encoder),
             };
-            TraceWriter::register_variable_cbor(tracer, &name, &cbor);
-            // Stage the same CBOR bytes on the writer's pending-call-args
+            // Stage the CBOR bytes on the writer's pending-call-args
             // buffer so the next `register_call` attaches them to the
             // call record's `args` field.  Without this the CTFS call
             // record has empty `args` and the frontend's calltrace pane
@@ -1077,21 +1094,22 @@ unsafe fn collect_and_register_params_streaming(
             TraceWriter::register_call_arg(tracer, &name, &cbor);
             let var_id = TraceWriter::ensure_variable_id(tracer, &name);
             // We still need a ValueRecord for FullValueRecord in CallRecord.args.
-            // Use a lightweight None sentinel — the CBOR data is already registered
+            // Use a lightweight None sentinel — the CBOR data is staged above
             // and the reader will use CBOR for the actual value.
-            result.push(FullValueRecord {
+            result.args.push(FullValueRecord {
                 variable_id: var_id,
                 value: ValueRecord::None {
                     type_id: recorder.error_type_id,
                 },
             });
+            result.values.push((name, cbor));
         }
     }
     result
 }
 
 // Legacy collect_parameter_values / register_parameter_values have been
-// removed — replaced by collect_and_register_params_streaming.
+// removed — replaced by collect_call_params_streaming.
 
 unsafe fn record_event(tracer: &mut dyn TraceWriter, path: &str, line: i64, content: &str) {
     TraceWriter::register_step(tracer, Path::new(path), Line(line));
@@ -1326,17 +1344,10 @@ unsafe fn handle_traced_event(recorder: &mut Recorder, arg: *mut rb_trace_arg_t)
             // record.
             let defined_class = rb_obj_class(self_val);
 
-            let param_args = if NIL_P(binding) {
-                Vec::new()
+            let params = if NIL_P(binding) {
+                CallParams::default()
             } else {
-                collect_and_register_params_streaming(
-                    data,
-                    writer,
-                    encoder,
-                    binding,
-                    defined_class,
-                    mid,
-                )
+                collect_call_params_streaming(data, writer, encoder, binding, defined_class, mid)
             };
 
             // Encode `self` via streaming encoder.
@@ -1370,11 +1381,11 @@ unsafe fn handle_traced_event(recorder: &mut Recorder, arg: *mut rb_trace_arg_t)
                 }
                 Err(_) => encode_encoding_failure(writer, encoder),
             };
-            TraceWriter::register_variable_cbor(writer, "self", &self_cbor);
-            // Also stage `self` as the first call arg so the frontend's
-            // calltrace pane can render the receiver alongside the method
-            // name (matches the Ruby convention of method calls being
-            // dispatched on a receiver).
+            // Stage `self` as a call arg so the frontend's calltrace pane
+            // can render the receiver alongside the method name (matches the
+            // Ruby convention of method calls being dispatched on a
+            // receiver).  It is registered as a step variable below, after
+            // the callee's entry step is open.
             TraceWriter::register_call_arg(writer, "self", &self_cbor);
 
             let self_var_id = TraceWriter::ensure_variable_id(writer, "self");
@@ -1384,21 +1395,43 @@ unsafe fn handle_traced_event(recorder: &mut Recorder, arg: *mut rb_trace_arg_t)
                     type_id: data.error_type_id,
                 },
             };
+            let CallParams {
+                args: param_args,
+                values: param_values,
+            } = params;
             let mut args = vec![self_arg];
-            if !param_args.is_empty() {
-                args.extend(param_args);
-            }
-            TraceWriter::register_step(writer, Path::new(&path), Line(line));
+            args.extend(param_args);
             let mut name = cstr_to_string(rb_id2name(mid)).unwrap_or_default();
             if class_name != "Object" {
                 name = format!("{class_name}#{name}");
             }
             let fid = TraceWriter::ensure_function_id(writer, &name, Path::new(&path), Line(line));
-            // Emit the call via register_call (the NimTraceWriter handles args
-            // through preceding register_variable_cbor calls — see lines above
-            // for `self` and per-parameter registration).  add_event is a no-op
-            // for the CTFS multi-stream backend.
+            // Call-entry ordering (CTFS frame attribution): `register_call`
+            // FIRST, then the callee's definition-line step, then the
+            // callee's variables.
+            //
+            // `MultiStreamTraceWriter.registerCall` flushes the pending step
+            // (the caller's call-site line, depth d) and records the call's
+            // `entryStep` as the NEXT step written.  So:
+            //   * a `register_step(def_line)` emitted BEFORE `register_call`
+            //     would be flushed as a caller step at depth d, and Step Over
+            //     / Reverse Step Over from the call site would stop on the
+            //     callee's `def` line;
+            //   * a variable registered before `register_call` would attach
+            //     to the caller's call-site step, showing the callee's
+            //     parameters as the caller's locals.
+            // Emitting the def-line step after the call makes it the callee's
+            // entry step (depth d + 1), and the variables registered after it
+            // attach there, where the parameters are in scope.  The call
+            // args staged above via `register_call_arg` are consumed by
+            // `register_call` itself.  `add_event` is a no-op for the CTFS
+            // multi-stream backend, hence `register_call`.
             TraceWriter::register_call(writer, fid, args);
+            TraceWriter::register_step(writer, Path::new(&path), Line(line));
+            for (param_name, param_cbor) in &param_values {
+                TraceWriter::register_variable_cbor(writer, param_name, param_cbor);
+            }
+            TraceWriter::register_variable_cbor(writer, "self", &self_cbor);
         } else if (ev & RUBY_EVENT_RETURN) != 0 {
             TraceWriter::register_step(writer, Path::new(&path), Line(line));
             let ret = rb_tracearg_return_value(arg);

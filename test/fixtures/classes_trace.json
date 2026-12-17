@@ -57,9 +57,7 @@
   {
     "Call": {
       "function_id": 0,
-      "args": [
-
-      ]
+      "args": []
     }
   },
   {
@@ -246,46 +244,10 @@
     "VariableName": "self"
   },
   {
-    "Value": {
-      "variable_id": 2,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "#<Animal:receiver-0>"
-      }
-    }
-  },
-  {
     "VariableName": "name"
   },
   {
-    "Value": {
-      "variable_id": 3,
-      "value": {
-        "kind": "String",
-        "type_id": 1,
-        "text": "cat"
-      }
-    }
-  },
-  {
     "VariableName": "legs"
-  },
-  {
-    "Value": {
-      "variable_id": 4,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 4
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 26
-    }
   },
   {
     "Function": {
@@ -326,6 +288,42 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 26
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 2,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "#<Animal:receiver-0>"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 3,
+      "value": {
+        "kind": "String",
+        "type_id": 1,
+        "text": "cat"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 4,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 4
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -337,9 +335,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -355,9 +351,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -531,32 +525,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 2,
-      "value": {
-        "kind": "Raw",
-        "type_id": 6,
-        "r": "#<Dog:receiver-1>"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 3,
-      "value": {
-        "kind": "String",
-        "type_id": 1,
-        "text": "rex"
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 46
-    }
-  },
-  {
     "Function": {
       "path_id": 1,
       "line": 46,
@@ -587,37 +555,9 @@
     }
   },
   {
-    "BindVariable": {
-      "variable_id": 3,
-      "place": -1
-    }
-  },
-  {
-    "Assignment": {
-      "to": 3,
-      "pass_by": "Value",
-      "from": {
-        "kind": "Compound",
-        "data": [
-
-        ]
-      }
-    }
-  },
-  {
     "Step": {
       "path_id": 1,
-      "line": 47
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 3,
-      "value": {
-        "kind": "String",
-        "type_id": 1,
-        "text": "rex"
-      }
+      "line": 46
     }
   },
   {
@@ -641,19 +581,35 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 4,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 4
+    "BindVariable": {
+      "variable_id": 3,
+      "place": -1
+    }
+  },
+  {
+    "Assignment": {
+      "to": 3,
+      "pass_by": "Value",
+      "from": {
+        "kind": "Compound",
+        "data": []
       }
     }
   },
   {
     "Step": {
       "path_id": 1,
-      "line": 26
+      "line": 47
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 3,
+      "value": {
+        "kind": "String",
+        "type_id": 1,
+        "text": "rex"
+      }
     }
   },
   {
@@ -688,6 +644,42 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 26
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 2,
+      "value": {
+        "kind": "Raw",
+        "type_id": 6,
+        "r": "#<Dog:receiver-1>"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 3,
+      "value": {
+        "kind": "String",
+        "type_id": 1,
+        "text": "rex"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 4,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 4
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -699,9 +691,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -717,9 +707,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -918,22 +906,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 2,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "#<Animal:receiver-0>"
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 32
-    }
-  },
-  {
     "Function": {
       "path_id": 1,
       "line": 32,
@@ -953,6 +925,22 @@
           }
         }
       ]
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 32
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 2,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "#<Animal:receiver-0>"
+      }
     }
   },
   {
@@ -1048,22 +1036,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 2,
-      "value": {
-        "kind": "Raw",
-        "type_id": 6,
-        "r": "#<Dog:receiver-1>"
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 50
-    }
-  },
-  {
     "Function": {
       "path_id": 1,
       "line": 50,
@@ -1088,7 +1060,7 @@
   {
     "Step": {
       "path_id": 1,
-      "line": 51
+      "line": 50
     }
   },
   {
@@ -1104,7 +1076,7 @@
   {
     "Step": {
       "path_id": 1,
-      "line": 32
+      "line": 51
     }
   },
   {
@@ -1120,6 +1092,22 @@
           }
         }
       ]
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 32
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 2,
+      "value": {
+        "kind": "Raw",
+        "type_id": 6,
+        "r": "#<Dog:receiver-1>"
+      }
     }
   },
   {
@@ -1240,22 +1228,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 2,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "#<Animal:receiver-0>"
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 10
-    }
-  },
-  {
     "Function": {
       "path_id": 1,
       "line": 10,
@@ -1275,6 +1247,22 @@
           }
         }
       ]
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 10
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 2,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "#<Animal:receiver-0>"
+      }
     }
   },
   {
@@ -1370,22 +1358,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 2,
-      "value": {
-        "kind": "Raw",
-        "type_id": 6,
-        "r": "#<Dog:receiver-1>"
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 10
-    }
-  },
-  {
     "Function": {
       "path_id": 1,
       "line": 10,
@@ -1405,6 +1377,22 @@
           }
         }
       ]
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 10
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 2,
+      "value": {
+        "kind": "Raw",
+        "type_id": 6,
+        "r": "#<Dog:receiver-1>"
+      }
     }
   },
   {
@@ -1509,22 +1497,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 2,
-      "value": {
-        "kind": "Raw",
-        "type_id": 7,
-        "r": "Animal"
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 22
-    }
-  },
-  {
     "Function": {
       "path_id": 1,
       "line": 22,
@@ -1544,6 +1516,22 @@
           }
         }
       ]
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 22
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 2,
+      "value": {
+        "kind": "Raw",
+        "type_id": 7,
+        "r": "Animal"
+      }
     }
   },
   {

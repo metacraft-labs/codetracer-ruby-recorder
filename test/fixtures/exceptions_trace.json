@@ -184,33 +184,7 @@
     "VariableName": "self"
   },
   {
-    "Value": {
-      "variable_id": 1,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
     "VariableName": "name"
-  },
-  {
-    "Value": {
-      "variable_id": 2,
-      "value": {
-        "kind": "String",
-        "type_id": 1,
-        "text": "alice"
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 18
-    }
   },
   {
     "Function": {
@@ -240,6 +214,32 @@
           }
         }
       ]
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 18
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 1,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 2,
+      "value": {
+        "kind": "String",
+        "type_id": 1,
+        "text": "alice"
+      }
     }
   },
   {
@@ -378,32 +378,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 1,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 2,
-      "value": {
-        "kind": "String",
-        "type_id": 1,
-        "text": "alice"
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 12
-    }
-  },
-  {
     "Function": {
       "path_id": 1,
       "line": 12,
@@ -431,6 +405,32 @@
           }
         }
       ]
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 12
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 1,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 2,
+      "value": {
+        "kind": "String",
+        "type_id": 1,
+        "text": "alice"
+      }
     }
   },
   {
@@ -801,32 +801,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 1,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 2,
-      "value": {
-        "kind": "String",
-        "type_id": 1,
-        "text": "missing"
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 18
-    }
-  },
-  {
     "Call": {
       "function_id": 1,
       "args": [
@@ -847,6 +821,32 @@
           }
         }
       ]
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 18
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 1,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 2,
+      "value": {
+        "kind": "String",
+        "type_id": 1,
+        "text": "missing"
+      }
     }
   },
   {
@@ -970,32 +970,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 1,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 2,
-      "value": {
-        "kind": "String",
-        "type_id": 1,
-        "text": "missing"
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 12
-    }
-  },
-  {
     "Call": {
       "function_id": 2,
       "args": [
@@ -1016,6 +990,32 @@
           }
         }
       ]
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 12
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 1,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 2,
+      "value": {
+        "kind": "String",
+        "type_id": 1,
+        "text": "missing"
+      }
     }
   },
   {
@@ -1410,22 +1410,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 1,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 33
-    }
-  },
-  {
     "Function": {
       "path_id": 1,
       "line": 33,
@@ -1445,6 +1429,22 @@
           }
         }
       ]
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 33
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 1,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
     }
   },
   {
@@ -1722,22 +1722,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 1,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 46
-    }
-  },
-  {
     "Function": {
       "path_id": 1,
       "line": 46,
@@ -1757,6 +1741,22 @@
           }
         }
       ]
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 46
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 1,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
     }
   },
   {

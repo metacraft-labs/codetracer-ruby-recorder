@@ -299,6 +299,9 @@ module CodeTracer
       @assignment_reconstructor.on_return(tp.binding, tp.path)
     end
 
+    # Returns the call's `[name, value]` pairs (`self` first) without
+    # registering them: `record_call` registers them as step variables only
+    # after the callee's entry Step, so they belong to the callee's frame.
     def prepare_args(tp)
       args_after_self = tp.parameters.map do |(kind, name)|
         value = if tp.binding.nil? || name.nil?
@@ -330,17 +333,7 @@ module CodeTracer
           type_id: @record.load_type_id(ERROR, 'CodeTracerEncodingError'),
           msg: '<codetracer: inspecting this value raised a Ruby exception>')
       end
-      args = [[:self, self_value]] + args_after_self
-
-      args.each do |(name, value)|
-        @record.register_variable(name, value)
-      end
-
-      arg_records = args.map do |(name, value)|
-        [@record.load_variable_id(name), value]
-      end
-
-      arg_records
+      [[:self, self_value]] + args_after_self
     end
 
     def record_call(tp)
@@ -352,9 +345,24 @@ module CodeTracer
           codetracer_original_puts "call #{method_name} with #{tp.parameters}"
         end
         @call_depth += 1
-        arg_records = prepare_args(tp)
-        @record.register_step(tp.path, tp.lineno)
+        args = prepare_args(tp)
+        arg_records = args.map do |(name, value)|
+          [@record.load_variable_id(name), value]
+        end
+        # Call-entry ordering (CTFS frame-attribution invariant): the Call
+        # FIRST, then the callee's definition-line Step, then the callee's
+        # argument values. A Step that precedes the Call belongs to the
+        # caller's frame (CTFS's next-step `entry_step` convention), so a
+        # def-line Step emitted before the Call would sit at caller depth and
+        # make Step Over / Reverse Step Over stop on the callee's `def` line.
+        # The production recorder (`ext/native_tracer/src/lib.rs`, `:call`
+        # arm) emits the same order, and the two are compared event for
+        # event by `test/test_tracer.rb`.
         call_key = @record.register_call(tp.path, tp.lineno, method_name, arg_records)
+        @record.register_step(tp.path, tp.lineno)
+        args.each do |(name, value)|
+          @record.register_variable(name, value)
+        end
         # Emit BindVariable + Assignment events for each
         # parameter so the db-backend can resolve parameter-binding
         # hops as Path A (confidence 1.0) without re-deriving them

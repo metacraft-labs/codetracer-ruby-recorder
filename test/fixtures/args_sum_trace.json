@@ -97,50 +97,7 @@
     "VariableName": "self"
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 6,
-        "r": "main"
-      }
-    }
-  },
-  {
     "VariableName": "args"
-  },
-  {
-    "Value": {
-      "variable_id": 1,
-      "value": {
-        "kind": "Sequence",
-        "type_id": 5,
-        "elements": [
-          {
-            "kind": "String",
-            "type_id": 1,
-            "text": "1"
-          },
-          {
-            "kind": "String",
-            "type_id": 1,
-            "text": "2"
-          },
-          {
-            "kind": "String",
-            "type_id": 1,
-            "text": "3"
-          }
-        ],
-        "is_slice": false
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 3
-    }
   },
   {
     "Function": {
@@ -187,6 +144,49 @@
           }
         }
       ]
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 3
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 6,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 1,
+      "value": {
+        "kind": "Sequence",
+        "type_id": 5,
+        "elements": [
+          {
+            "kind": "String",
+            "type_id": 1,
+            "text": "1"
+          },
+          {
+            "kind": "String",
+            "type_id": 1,
+            "text": "2"
+          },
+          {
+            "kind": "String",
+            "type_id": 1,
+            "text": "3"
+          }
+        ],
+        "is_slice": false
+      }
     }
   },
   {

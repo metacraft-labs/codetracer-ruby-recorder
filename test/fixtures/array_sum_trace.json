@@ -57,9 +57,7 @@
   {
     "Call": {
       "function_id": 0,
-      "args": [
-
-      ]
+      "args": []
     }
   },
   {
@@ -99,50 +97,7 @@
     "VariableName": "self"
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 6,
-        "r": "main"
-      }
-    }
-  },
-  {
     "VariableName": "arr"
-  },
-  {
-    "Value": {
-      "variable_id": 1,
-      "value": {
-        "kind": "Sequence",
-        "type_id": 5,
-        "elements": [
-          {
-            "kind": "Int",
-            "type_id": 0,
-            "i": 1
-          },
-          {
-            "kind": "Int",
-            "type_id": 0,
-            "i": 2
-          },
-          {
-            "kind": "Int",
-            "type_id": 0,
-            "i": 3
-          }
-        ],
-        "is_slice": false
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 1
-    }
   },
   {
     "Function": {
@@ -192,6 +147,49 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 1
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 6,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 1,
+      "value": {
+        "kind": "Sequence",
+        "type_id": 5,
+        "elements": [
+          {
+            "kind": "Int",
+            "type_id": 0,
+            "i": 1
+          },
+          {
+            "kind": "Int",
+            "type_id": 0,
+            "i": 2
+          },
+          {
+            "kind": "Int",
+            "type_id": 0,
+            "i": 3
+          }
+        ],
+        "is_slice": false
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 1,
       "place": -1
@@ -203,9 +201,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -327,9 +323,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -398,9 +392,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -469,9 +461,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -540,9 +530,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },

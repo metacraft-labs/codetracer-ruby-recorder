@@ -57,9 +57,7 @@
   {
     "Call": {
       "function_id": 0,
-      "args": [
-
-      ]
+      "args": []
     }
   },
   {
@@ -120,33 +118,7 @@
     "VariableName": "self"
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
     "VariableName": "value"
-  },
-  {
-    "Value": {
-      "variable_id": 1,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 3
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 15
-    }
   },
   {
     "Function": {
@@ -179,37 +151,9 @@
     }
   },
   {
-    "BindVariable": {
-      "variable_id": 1,
-      "place": -1
-    }
-  },
-  {
-    "Assignment": {
-      "to": 1,
-      "pass_by": "Value",
-      "from": {
-        "kind": "Compound",
-        "data": [
-
-        ]
-      }
-    }
-  },
-  {
     "Step": {
       "path_id": 1,
-      "line": 16
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 1,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 3
-      }
+      "line": 15
     }
   },
   {
@@ -233,9 +177,35 @@
     }
   },
   {
+    "BindVariable": {
+      "variable_id": 1,
+      "place": -1
+    }
+  },
+  {
+    "Assignment": {
+      "to": 1,
+      "pass_by": "Value",
+      "from": {
+        "kind": "Compound",
+        "data": []
+      }
+    }
+  },
+  {
     "Step": {
       "path_id": 1,
-      "line": 11
+      "line": 16
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 1,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 3
+      }
     }
   },
   {
@@ -269,37 +239,9 @@
     }
   },
   {
-    "BindVariable": {
-      "variable_id": 1,
-      "place": -1
-    }
-  },
-  {
-    "Assignment": {
-      "to": 1,
-      "pass_by": "Value",
-      "from": {
-        "kind": "Compound",
-        "data": [
-
-        ]
-      }
-    }
-  },
-  {
     "Step": {
       "path_id": 1,
-      "line": 12
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 1,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 3
-      }
+      "line": 11
     }
   },
   {
@@ -323,9 +265,35 @@
     }
   },
   {
+    "BindVariable": {
+      "variable_id": 1,
+      "place": -1
+    }
+  },
+  {
+    "Assignment": {
+      "to": 1,
+      "pass_by": "Value",
+      "from": {
+        "kind": "Compound",
+        "data": []
+      }
+    }
+  },
+  {
     "Step": {
       "path_id": 1,
-      "line": 7
+      "line": 12
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 1,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 3
+      }
     }
   },
   {
@@ -359,6 +327,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 7
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 1,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 3
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 1,
       "place": -1
@@ -370,9 +364,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -490,33 +482,7 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
     "VariableName": "n"
-  },
-  {
-    "Value": {
-      "variable_id": 3,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 5
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 19
-    }
   },
   {
     "Function": {
@@ -549,6 +515,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 19
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 3,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 5
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -560,9 +552,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -596,32 +586,6 @@
         "type_id": 0,
         "i": 5
       }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 3,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 4
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 19
     }
   },
   {
@@ -648,6 +612,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 19
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 3,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 4
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -659,9 +649,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -695,32 +683,6 @@
         "type_id": 0,
         "i": 4
       }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 3,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 3
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 19
     }
   },
   {
@@ -747,6 +709,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 19
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 3,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 3
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -758,9 +746,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -794,32 +780,6 @@
         "type_id": 0,
         "i": 3
       }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 3,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 2
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 19
     }
   },
   {
@@ -846,6 +806,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 19
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 3,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 2
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -857,9 +843,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -896,32 +880,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 3,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 1
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 19
-    }
-  },
-  {
     "Call": {
       "function_id": 4,
       "args": [
@@ -945,6 +903,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 19
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 3,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 1
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -956,9 +940,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -1123,32 +1105,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 3,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 4
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 25
-    }
-  },
-  {
     "Function": {
       "path_id": 1,
       "line": 25,
@@ -1179,6 +1135,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 25
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 3,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 4
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -1190,9 +1172,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -1226,32 +1206,6 @@
         "type_id": 0,
         "i": 4
       }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 3,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 3
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 31
     }
   },
   {
@@ -1285,6 +1239,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 31
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 3,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 3
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -1296,9 +1276,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -1335,32 +1313,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 3,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 2
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 25
-    }
-  },
-  {
     "Call": {
       "function_id": 5,
       "args": [
@@ -1384,6 +1336,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 25
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 3,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 2
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -1395,9 +1373,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -1434,32 +1410,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 3,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 1
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 31
-    }
-  },
-  {
     "Call": {
       "function_id": 6,
       "args": [
@@ -1483,6 +1433,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 31
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 3,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 1
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -1494,9 +1470,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -1533,32 +1507,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 3,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 0
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 25
-    }
-  },
-  {
     "Call": {
       "function_id": 5,
       "args": [
@@ -1582,6 +1530,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 25
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 3,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 0
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -1593,9 +1567,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -1760,32 +1732,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 3,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 4
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 31
-    }
-  },
-  {
     "Call": {
       "function_id": 6,
       "args": [
@@ -1809,6 +1755,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 31
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 3,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 4
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -1820,9 +1792,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -1856,32 +1826,6 @@
         "type_id": 0,
         "i": 4
       }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 3,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 3
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 25
     }
   },
   {
@@ -1908,6 +1852,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 25
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 3,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 3
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -1919,9 +1889,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -1958,32 +1926,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 3,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 2
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 31
-    }
-  },
-  {
     "Call": {
       "function_id": 6,
       "args": [
@@ -2007,6 +1949,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 31
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 3,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 2
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -2018,9 +1986,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -2057,32 +2023,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 3,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 1
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 25
-    }
-  },
-  {
     "Call": {
       "function_id": 5,
       "args": [
@@ -2106,6 +2046,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 25
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 3,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 1
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -2117,9 +2083,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -2156,32 +2120,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 3,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 0
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 31
-    }
-  },
-  {
     "Call": {
       "function_id": 6,
       "args": [
@@ -2205,6 +2143,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 31
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 3,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 0
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 3,
       "place": -1
@@ -2216,9 +2180,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
