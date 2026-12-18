@@ -10,11 +10,12 @@
     "closures": true,
     "exceptions": true,
     "multi_file": true,
-    "column_aware": true,
+    "column_aware": false,
     "async": false
   },
   "unsupported": {
-    "async": "C14 is covered by the separate motion_async_reference program, not this one."
+    "async": "C14 is covered by the separate motion_async_reference program, not this one.",
+    "column_aware": "Both Ruby recorders record source line numbers only (no column positions)."
   },
   "names": {
     "is_even": "even?",

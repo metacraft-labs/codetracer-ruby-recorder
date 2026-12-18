@@ -17,6 +17,9 @@ def simple(value) # @m:simple_def
 end # @m:simple_return
 
 # C3: three frames deep.
+# Note: middle_return and outer_return mark the post-call expression line
+# where Step Out from inner/middle lands; inner_return (and leaf/simple/etc.)
+# marks `end`, which is the last step Reverse Step Into enters.
 def inner(value) # @m:inner_def
   value * 3 # @m:inner_body
 end # @m:inner_return
