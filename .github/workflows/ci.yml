@@ -23,6 +23,7 @@ jobs:
   # installed open-coded.
   test:
     name: Build and test (${{ matrix.label }})
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ matrix.runs-on }}
     strategy:
       fail-fast: false
@@ -101,6 +102,7 @@ jobs:
   benchmark:
     # `nixos`: keeps benchmark numbers on the persistent NixOS hosts rather than
     # varying across ephemeral containers; not a dedicated benchmark runner.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, nixos]
     steps:
       - uses: actions/checkout@v4
@@ -196,6 +198,7 @@ jobs:
 
   nix-build:
     name: Verify nix flake packages build
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@v4
