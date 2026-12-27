@@ -27,6 +27,17 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The Linux arm64 jobs run on the runner this job chooses: GitHub's hosted
+  # ubuntu-24.04-arm, or our own arm64 runners as the fallback.
+  choose-linux-arm64:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+    uses: metacraft-labs/devops-modules/.github/workflows/reusable-choose-runner.yml@146ea35853f859bcf78cc5da7fa53705a825da30
+    with:
+      preferred: ubuntu-24.04-arm
+      fallback: '["self-hosted","linux","arm64"]'
+
   reprobuild:
     name: ${{ matrix.os }}-${{ matrix.arch }} — repro build/test
     strategy:
@@ -59,10 +70,6 @@ jobs:
           - os: linux
             arch: x64
             runner: [self-hosted, linux, x64]
-            tool-provisioning-overrides: "ruby-recorder-sdk=nix,libclang=nix,zstd-dev=nix"
-          - os: linux
-            arch: arm64
-            runner: [self-hosted, linux, arm64]
             tool-provisioning-overrides: "ruby-recorder-sdk=nix,libclang=nix,zstd-dev=nix"
           - os: macos
             arch: arm64
@@ -219,3 +226,79 @@ jobs:
           region: ${{ vars.MCL_S3_ARTIFACTS_REGION }}
           access-key-id: ${{ secrets.MCL_S3_ARTIFACTS_ACCESS_KEY_ID }}
           secret-access-key: ${{ secrets.MCL_S3_ARTIFACTS_SECRET_ACCESS_KEY }}
+
+  # The Linux arm64 leg of the job above, as a job of its own: it runs on
+  # the runner choose-linux-arm64 names and holds no credential that can
+  # write. Sources are read with the job's own token (contents: read), there
+  # is no cache login and no log copy to S3.
+  reprobuild-linux-arm64:
+    name: linux-arm64 — repro build/test
+    needs: choose-linux-arm64
+    permissions:
+      contents: read
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ fromJSON(needs.choose-linux-arm64.outputs.runs_on) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup dev env (reprobuild flavor)
+        uses: metacraft-labs/metacraft-github-actions/setup-dev-env@dev
+        with:
+          env-flavor: reprobuild
+          # The Reprobuild engine is the fleet pin, the action's default:
+          # `pins/reprobuild.json` in metacraft-labs/metacraft-github-actions,
+          # with the companion revisions that pinned revision locks.
+          gh-token: ${{ github.token }}
+          # The job's own token lasts as long as the job, so setup-dev-env
+          # needs no credential broker here.
+          # No attic-token: setup-dev-env then only configures substituter
+          # trust, and the job pushes nothing to the cache.
+          substituters: ${{ vars.SUBSTITUTERS }}
+          trusted-public-keys: ${{ vars.TRUSTED_PUBLIC_KEYS }}
+          attic-cache: ${{ vars.ATTIC_CACHE }}
+          attic-endpoint: ${{ vars.ATTIC_ENDPOINT }}
+
+      - name: repro build
+        # Builds the conventional `build` collection declared in
+        # `repro.nim`. Verifies the primary shipping artefact (the
+        # recorder binary or extension) materialises through the
+        # reprobuild engine identically to `just build`.
+        # reprobuild v0.2.23 refuses `uses:` declarations without an explicit
+        # provisioning mode ("refusing implicit PATH fallback"); this recipe
+        # resolves its tools from the prepared environment's PATH.
+        env:
+          REPRO_TOOL_PROVISIONING_OVERRIDES: ruby-recorder-sdk=nix,libclang=nix,zstd-dev=nix
+        run: dev-exec repro build --tool-provisioning=path
+
+      - name: repro test
+        # Materialises the complete `test` collection declared in
+        # `repro.nim` (ABI check, gem installation, the full Ruby suite, the
+        # CLI convention guard, and both Cargo test edges).
+        #
+        # Not certifying: no `[certificate_policy]` is enacted in `repro.lock`,
+        # so nothing requires a certificate here.
+        env:
+          REPRO_TOOL_PROVISIONING_OVERRIDES: ruby-recorder-sdk=nix,libclang=nix,zstd-dev=nix
+        run: dev-exec repro test --no-certify --tool-provisioning=path
+
+      - name: just build (cross-check)
+        # Re-runs the legacy `just build` path inside the same env so
+        # we catch silent divergences between `repro build` outputs
+        # and what the dev shell + Justfile produce today.
+        run: dev-exec just build
+
+      - name: just test (cross-check)
+        run: dev-exec just test
+
+      # The same diagnostics upload as the job above; see the note there.
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reprobuild-logs-linux-arm64
+          path: |
+            .repro/build/*/build-failure-report.json
+            .repro/build/*/build-engine-cache/actions/
+          include-hidden-files: true
+          retention-days: 1
+          if-no-files-found: warn
