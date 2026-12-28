@@ -135,6 +135,12 @@ bump-version version:
         elif raw == "patch": new = f"{a}.{b}.{p+1}"
         else: raise SystemExit(f"unknown bump component: {raw!r}")
     cur_file.write_text(new + "\n")
+    # Each CLI gem ships its own copy so `--version` works after `gem install`.
+    for gem_version in (
+        pathlib.Path("gems/codetracer-ruby-recorder/version.txt"),
+        pathlib.Path("gems/codetracer-pure-ruby-recorder/version.txt"),
+    ):
+        gem_version.write_text(new + "\n")
     print(f"version.txt: {cur} -> {new}")
 
 # --- Packaging UX ---

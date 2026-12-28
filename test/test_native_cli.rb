@@ -13,7 +13,9 @@
 require 'minitest/autorun'
 require 'fileutils'
 require 'json'
+require 'open3'
 require 'rbconfig'
+require 'rubygems/package'
 require 'tmpdir'
 
 require_relative 'ct_print_support'
@@ -107,6 +109,139 @@ class NativeCliTest < Minitest::Test
       assert_includes stderr, 'ct print', "`#{flag.join(' ')}`: the refusal does not point to `ct print`"
       assert_empty Dir.glob(File.join(out_dir, '**', '*.ct')), "`#{flag.join(' ')}` still recorded"
     end
+  end
+
+  # The recorded program must see the same `$0` / `$PROGRAM_NAME` it would
+  # under `ruby <program>`: the program path as given on the command line.
+  # A script that guards its entry point with `$0 == __FILE__` otherwise
+  # skips `main`, and an `at_exit` handler is still part of the program.
+  def test_program_sees_its_own_path_in_dollar_zero_including_at_exit
+    program = File.join(@root, 'guarded.rb')
+    File.write(program, <<~'RUBY')
+      puts "DOLLAR0=#{$0}"
+      puts "PROGRAM_NAME=#{$PROGRAM_NAME}"
+      puts "FILE=#{__FILE__}"
+      if $0 == __FILE__
+        puts 'MAIN_RAN'
+      else
+        puts 'MAIN_SKIPPED'
+      end
+      at_exit { puts "AT_EXIT_DOLLAR0=#{$0}" }
+    RUBY
+    relative = 'guarded.rb'
+    stdout, stderr, status = run_cli({}, '--out-dir', File.join(@root, 'dollar0'), relative)
+
+    assert_predicate status, :success?, stderr
+    assert_includes stdout, "DOLLAR0=#{relative}",
+                    'the program saw the recorder path in $0 instead of its own'
+    assert_includes stdout, "PROGRAM_NAME=#{relative}",
+                    'the program saw the recorder path in $PROGRAM_NAME instead of its own'
+    assert_includes stdout, "FILE=#{relative}"
+    assert_includes stdout, 'MAIN_RAN',
+                    '`$0 == __FILE__` was false, so the program skipped its entry point'
+    refute_includes stdout, 'MAIN_SKIPPED'
+    assert_includes stdout, "AT_EXIT_DOLLAR0=#{relative}",
+                    'an at_exit handler ran after $0 had been put back to the recorder path'
+  end
+
+  # `$0` is the program as given: a relative path stays relative, matching
+  # `ruby guarded.rb` from the same working directory.
+  def test_disabled_mode_also_sets_dollar_zero_to_the_program
+    program = File.join(@root, 'guarded.rb')
+    File.write(program, <<~'RUBY')
+      puts "DOLLAR0=#{$0}"
+      at_exit { puts "AT_EXIT_DOLLAR0=#{$0}" }
+    RUBY
+    stdout, stderr, status = run_cli({ 'CODETRACER_RUBY_RECORDER_DISABLED' => '1' },
+                                     'guarded.rb')
+
+    assert_predicate status, :success?, stderr
+    assert_includes stdout, 'DOLLAR0=guarded.rb'
+    assert_includes stdout, 'AT_EXIT_DOLLAR0=guarded.rb'
+  end
+
+  # The removed `--format` / `-f` flag is a recorder option. After the
+  # program name those tokens belong to the program, including when they
+  # follow `--` (issue #109: `--` itself still stays in ARGV).
+  def test_format_flag_after_the_program_is_passed_through_as_a_program_argument
+    [
+      [@program, '--format', 'json'],
+      [@program, '--', '--format', 'json'],
+      [@program, '-f', 'binary'],
+      [@program, '--format=json']
+    ].each do |args|
+      out_dir = File.join(@root, "passthrough-#{args.join('-').tr('=', '_')}")
+      stdout, stderr, status = run_cli({}, '--out-dir', out_dir, *args)
+
+      assert_predicate status, :success?,
+                       "#{args.inspect}: --format after the program was treated as a recorder flag\n#{stderr}"
+      expected = args.drop(1)
+      assert_includes stdout, "ARGS=#{expected.inspect}",
+                      "#{args.inspect}: the program did not receive its arguments"
+      refute_includes stderr, 'the --format / -f flag has been removed.'
+    end
+  end
+
+  # A `--format` / `-f` before the program is still refused, with the same
+  # message and status as today.
+  def test_format_flag_before_the_program_is_still_refused_with_status_2
+    [%w[--format json], %w[--format=json], %w[-f json], %w[-f=json]].each do |flag|
+      _stdout, stderr, status = run_cli({}, *flag, @program)
+
+      assert_equal 2, status.exitstatus, "`#{flag.join(' ')}` before the program must exit 2"
+      assert_includes stderr, 'codetracer-ruby-recorder: error: the --format / -f flag has been removed.'
+      assert_includes stderr, 'The recorder always writes CTFS.'
+    end
+  end
+
+  # `--version` prints the repository version, not `unknown`.
+  def test_version_prints_the_repository_version
+    expected = File.read(File.join(ROOT, 'version.txt')).strip
+    stdout, stderr, status = run_cli({}, '--version')
+
+    assert_predicate status, :success?, stderr
+    assert_equal "codetracer-ruby-recorder #{expected}\n", stdout
+    refute_includes stdout, 'unknown'
+  end
+
+  # An installed gem has no repository `version.txt` beside it, so the gem
+  # itself must ship the version the CLI prints.
+  def test_built_gem_ships_the_version_the_cli_prints
+    expected = File.read(File.join(ROOT, 'version.txt')).strip
+    gem_dir = File.join(ROOT, 'gems/codetracer-ruby-recorder')
+    gem_home = File.join(@root, 'gemhome')
+    FileUtils.mkdir_p(gem_home)
+
+    Dir.chdir(gem_dir) do
+      gemspec = Dir['*.gemspec'].first
+      build_out, build_status = Open3.capture2e('gem', 'build', gemspec)
+      assert_predicate build_status, :success?, build_out
+      gem_file = Dir[File.join(gem_dir, 'codetracer-ruby-recorder-*.gem')].max_by { |path| File.mtime(path) }
+      refute_nil gem_file, "gem build produced no .gem\n#{build_out}"
+
+      contents = Gem::Package.new(gem_file).contents
+      assert_includes contents, 'version.txt',
+                      "the built gem does not ship version.txt; it contains #{contents.inspect}"
+      unpacked = File.join(@root, 'unpacked-native')
+      Gem::Package.new(gem_file).extract_files(unpacked)
+      assert_equal expected, File.read(File.join(unpacked, 'version.txt')).strip
+
+      install_out, install_status = Open3.capture2e(
+        { 'GEM_HOME' => gem_home, 'GEM_PATH' => gem_home },
+        'gem', 'install', '--local', '--ignore-dependencies', gem_file
+      )
+      assert_predicate install_status, :success?, install_out
+    end
+
+    env = CLEAN_ENV.merge(
+      'GEM_HOME' => gem_home,
+      'GEM_PATH' => gem_home,
+      'PATH' => "#{File.join(gem_home, 'bin')}#{File::PATH_SEPARATOR}#{ENV['PATH']}"
+    )
+    stdout, stderr, status = Utf8IO.capture3(env, RbConfig.ruby, '-S', 'codetracer-ruby-recorder', '--version')
+    assert_predicate status, :success?, stderr
+    assert_equal "codetracer-ruby-recorder #{expected}\n", stdout
+    refute_includes stdout, 'unknown'
   end
 
   # `RubyRecorder.trace_ruby_file` is a library entry point as well as the

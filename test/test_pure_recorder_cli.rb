@@ -20,7 +20,9 @@
 require 'minitest/autorun'
 require 'fileutils'
 require 'json'
+require 'open3'
 require 'rbconfig'
+require 'rubygems/package'
 require 'tmpdir'
 require_relative 'utf8_io'
 
@@ -142,6 +144,131 @@ class PureRecorderCliTest < Minitest::Test
       assert_equal '', stdout, "#{flag.inspect}: the program must not run"
       refute File.exist?(File.join(out_dir, 'trace.json'))
     end
+  end
+
+  # The recorded program must see the same `$0` / `$PROGRAM_NAME` it would
+  # under `ruby <program>`: the program path as given on the command line.
+  # A script that guards its entry point with `$0 == __FILE__` otherwise
+  # skips `main`, and an `at_exit` handler is still part of the program.
+  def test_program_sees_its_own_path_in_dollar_zero_including_at_exit
+    write_program('guarded.rb', <<~'RUBY')
+      puts "DOLLAR0=#{$0}"
+      puts "PROGRAM_NAME=#{$PROGRAM_NAME}"
+      puts "FILE=#{__FILE__}"
+      if $0 == __FILE__
+        puts 'MAIN_RAN'
+      else
+        puts 'MAIN_SKIPPED'
+      end
+      at_exit { puts "AT_EXIT_DOLLAR0=#{$0}" }
+    RUBY
+    relative = 'guarded.rb'
+    stdout, stderr, status = record('--out-dir', File.join(@root, 'dollar0'), relative)
+
+    assert status.success?, stderr
+    assert_equal relative, stdout[/DOLLAR0=(.+)/, 1],
+                 'the program saw the recorder path in $0 instead of its own'
+    assert_equal relative, stdout[/PROGRAM_NAME=(.+)/, 1],
+                 'the program saw the recorder path in $PROGRAM_NAME instead of its own'
+    assert_equal relative, stdout[/FILE=(.+)/, 1]
+    assert_includes stdout, 'MAIN_RAN',
+                    '`$0 == __FILE__` was false, so the program skipped its entry point'
+    refute_includes stdout, 'MAIN_SKIPPED'
+    assert_equal relative, stdout[/AT_EXIT_DOLLAR0=(.+)/, 1],
+                 'an at_exit handler ran after $0 had been put back to the recorder path'
+  end
+
+  def test_disabled_mode_also_sets_dollar_zero_to_the_program
+    write_program('guarded.rb', <<~'RUBY')
+      puts "DOLLAR0=#{$0}"
+      at_exit { puts "AT_EXIT_DOLLAR0=#{$0}" }
+    RUBY
+    stdout, stderr, status = record('guarded.rb',
+                                    env: { 'CODETRACER_RUBY_RECORDER_DISABLED' => '1' })
+    assert status.success?, stderr
+    assert_equal "DOLLAR0=guarded.rb\nAT_EXIT_DOLLAR0=guarded.rb\n", stdout
+  end
+
+  # The refused `--format` / `-f` flag is a recorder option. After the
+  # program name those tokens belong to the program, including when they
+  # follow `--` (issue #109: `--` itself still stays in ARGV).
+  def test_format_flag_after_the_program_is_passed_through_as_a_program_argument
+    program = write_program('args.rb', "puts ARGV.inspect\n")
+    [
+      [program, '--format', 'json'],
+      [program, '--', '--format', 'json'],
+      [program, '-f', 'binary'],
+      [program, '--format=json']
+    ].each do |args|
+      out_dir = File.join(@root, 'passthrough')
+      FileUtils.rm_rf(out_dir)
+      stdout, stderr, status = record('--out-dir', out_dir, *args)
+      assert status.success?,
+             "#{args.inspect}: --format after the program was treated as a recorder flag\n#{stderr}"
+      expected = args.drop(1)
+      assert_equal "#{expected.inspect}\n", stdout,
+                   "#{args.inspect}: the program did not receive its arguments"
+      refute_includes stderr, 'the --format / -f flag is not accepted.'
+    end
+  end
+
+  def test_format_flag_before_the_program_is_still_refused_with_status_2
+    program = write_program('hello.rb', "puts 'hello'\n")
+    [['--format', 'json'], ['--format=json'], ['-f', 'binary'], ['-f=binary']].each do |flag|
+      stdout, stderr, status = record(*flag, program)
+      assert_equal 2, status.exitstatus, "#{flag.inspect} before the program must exit 2"
+      assert_includes stderr, 'codetracer-pure-ruby-recorder: error: the --format / -f flag is not accepted.'
+      assert_equal '', stdout, "#{flag.inspect}: the program must not run"
+    end
+  end
+
+  def test_version_prints_the_repository_version
+    expected = File.read(File.join(ROOT, 'version.txt')).strip
+    stdout, stderr, status = record('--version')
+    assert status.success?, stderr
+    assert_equal "codetracer-pure-ruby-recorder #{expected}\n", stdout
+    refute_includes stdout, 'unknown'
+  end
+
+  # An installed gem has no repository `version.txt` beside it, so the gem
+  # itself must ship the version the CLI prints.
+  def test_built_gem_ships_the_version_the_cli_prints
+    expected = File.read(File.join(ROOT, 'version.txt')).strip
+    gem_dir = File.join(ROOT, 'gems', 'codetracer-pure-ruby-recorder')
+    gem_home = File.join(@root, 'gemhome')
+    FileUtils.mkdir_p(gem_home)
+
+    Dir.chdir(gem_dir) do
+      gemspec = Dir['*.gemspec'].first
+      build_out, build_status = Open3.capture2e('gem', 'build', gemspec)
+      assert build_status.success?, build_out
+      gem_file = Dir[File.join(gem_dir, 'codetracer-pure-ruby-recorder-*.gem')].max_by { |path| File.mtime(path) }
+      refute_nil gem_file, "gem build produced no .gem\n#{build_out}"
+
+      contents = Gem::Package.new(gem_file).contents
+      assert_includes contents, 'version.txt',
+                      "the built gem does not ship version.txt; it contains #{contents.inspect}"
+      unpacked = File.join(@root, 'unpacked-pure')
+      Gem::Package.new(gem_file).extract_files(unpacked)
+      assert_equal expected, File.read(File.join(unpacked, 'version.txt')).strip
+
+      install_out, install_status = Open3.capture2e(
+        { 'GEM_HOME' => gem_home, 'GEM_PATH' => gem_home },
+        'gem', 'install', '--local', '--ignore-dependencies', gem_file
+      )
+      assert install_status.success?, install_out
+    end
+
+    env = CLEAN_ENV.merge(
+      'GEM_HOME' => gem_home,
+      'GEM_PATH' => gem_home,
+      'PATH' => "#{File.join(gem_home, 'bin')}#{File::PATH_SEPARATOR}#{ENV['PATH']}"
+    )
+    stdout, stderr, status = Utf8IO.capture3(env, RbConfig.ruby, '-S',
+                                             'codetracer-pure-ruby-recorder', '--version')
+    assert status.success?, stderr
+    assert_equal "codetracer-pure-ruby-recorder #{expected}\n", stdout
+    refute_includes stdout, 'unknown'
   end
 
   def test_missing_program_is_a_usage_error

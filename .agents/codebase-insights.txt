@@ -112,3 +112,15 @@ Stdout capture (`lib/codetracer/kernel_patches.rb`, identical in both gems;
 * The pure recorder's library API (`PureRubyRecorder.new(dir).start`) applies
   none of the CLI's ignore patterns (`lib/ruby`, `gems/`, ...): a `require`
   made inside such a session traces all of RubyGems and is very slow.
+
+* CLI `$0` / `$PROGRAM_NAME`: `load program` leaves `$0` as the recorder
+  binary, so `main if $0 == __FILE__` skips. Set `$PROGRAM_NAME` to the
+  program path as given, and restore it only from an `at_exit` registered
+  *before* `load` — `at_exit` is LIFO, so the program's own handlers still
+  see the program name. Restoring in the `ensure` after `load` is too early.
+* `--format` / `-f` is a recorder option only before the program name.
+  Scanning the whole argv rejects `recorder hello.rb -- --format json`.
+  Issue #109 (`--` stays in ARGV) is separate; do not strip `--` here.
+* `--version` reads `version.txt` from the gem root (`lib/../version.txt`)
+  or the repository root. Each CLI gem ships a copy; `just bump-version`
+  updates those copies with the repository file.

@@ -6,6 +6,7 @@
 #   * `--format` / `-f` is absent from `--help` (output is CTFS only).
 #   * `CODETRACER_FORMAT` is absent from `--help` (no format env var).
 #   * `--out-dir` and `--version` are present in `--help`.
+#   * `--version` prints the repository version and never `unknown`.
 #   * `--help` mentions `ct print` (the canonical conversion tool).
 #   * `CODETRACER_RUBY_RECORDER_OUT_DIR` and `CODETRACER_RUBY_RECORDER_DISABLED`
 #     are referenced in source so the env-var fallbacks cannot
@@ -116,11 +117,34 @@ assert_present "CODETRACER_RUBY_RECORDER_DISABLED" "pure --help" "${PURE_HELP}"
 # --version output
 # ---------------------------------------------------------------------------
 
+EXPECTED_VERSION="$(tr -d '[:space:]' < "${REPO_ROOT}/version.txt")"
+if [[ -z "${EXPECTED_VERSION}" ]]; then
+  echo "FAIL: ${REPO_ROOT}/version.txt is empty" >&2
+  exit 1
+fi
+
+assert_real_version() {
+  # assert_real_version <cli-name> <description> <output>
+  local name="$1"
+  local desc="$2"
+  local output="$3"
+  assert_present "${name}" "${desc}" "${output}"
+  if grep -qF -- "unknown" <<< "${output}"; then
+    echo "FAIL: ${desc} must not report version 'unknown'" >&2
+    echo "----- ${desc} -----" >&2
+    echo "${output}" >&2
+    echo "-------------------" >&2
+    exit 1
+  fi
+  echo "ok: ${desc} does not report 'unknown'"
+  assert_present "${EXPECTED_VERSION}" "${desc}" "${output}"
+}
+
 NATIVE_VERSION="$("${RUBY_BIN}" "${NATIVE_BIN}" --version)"
-assert_present "codetracer-ruby-recorder" "native --version" "${NATIVE_VERSION}"
+assert_real_version "codetracer-ruby-recorder" "native --version" "${NATIVE_VERSION}"
 
 PURE_VERSION="$("${RUBY_BIN}" "${PURE_BIN}" --version)"
-assert_present "codetracer-pure-ruby-recorder" "pure --version" "${PURE_VERSION}"
+assert_real_version "codetracer-pure-ruby-recorder" "pure --version" "${PURE_VERSION}"
 
 # ---------------------------------------------------------------------------
 # --format must be rejected (non-zero exit)
