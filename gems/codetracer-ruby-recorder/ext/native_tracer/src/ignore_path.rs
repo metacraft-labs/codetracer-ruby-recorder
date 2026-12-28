@@ -125,4 +125,67 @@ mod tests {
         assert!(!filter.should_ignore("/tmp/gem-home/gems/demo-1.0/lib/demo.rb"));
         assert!(filter.should_ignore("/tmp/gem-home/gems/other-1.0/lib/other.rb"));
     }
+
+    #[test]
+    fn shared_decision_table_matches_the_ruby_rule() {
+        let table = load_shared_table();
+        let mut filter = IgnorePathFilter::default();
+        filter.configure(table.roots, table.keep);
+        for case in table.cases {
+            let ignored = filter.should_ignore(&case.path);
+            assert_eq!(
+                ignored, case.ignore,
+                "native ignore={} for {}, expected ignore={}",
+                ignored, case.path, case.ignore
+            );
+        }
+    }
+
+    struct SharedTable {
+        roots: Vec<String>,
+        keep: Vec<String>,
+        cases: Vec<SharedCase>,
+    }
+
+    struct SharedCase {
+        path: String,
+        ignore: bool,
+    }
+
+    fn load_shared_table() -> SharedTable {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../../test/ignore_path_cases.txt");
+        let text = std::fs::read_to_string(&path)
+            .unwrap_or_else(|err| panic!("read {}: {err}", path.display()));
+        let mut roots = Vec::new();
+        let mut keep = Vec::new();
+        let mut cases = Vec::new();
+        let mut section = "";
+        for raw in text.lines() {
+            let line = raw.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            match line {
+                "roots:" => section = "roots",
+                "keep:" => section = "keep",
+                "cases:" => section = "cases",
+                _ => match section {
+                    "roots" => roots.push(line.to_string()),
+                    "keep" => keep.push(line.to_string()),
+                    "cases" => {
+                        let (decision, case_path) = line
+                            .split_once(char::is_whitespace)
+                            .unwrap_or_else(|| panic!("bad case line: {line}"));
+                        cases.push(SharedCase {
+                            path: case_path.trim().to_string(),
+                            ignore: decision == "ignore",
+                        });
+                    }
+                    _ => panic!("line outside a section: {line}"),
+                },
+            }
+        }
+        SharedTable { roots, keep, cases }
+    }
 }
