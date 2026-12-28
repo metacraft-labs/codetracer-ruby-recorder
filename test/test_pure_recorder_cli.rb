@@ -62,6 +62,17 @@ class PureRecorderCliTest < Minitest::Test
     JSON.parse(Utf8IO.read(File.join(dir, 'trace.json')))
   end
 
+  def run_ruby(script, *args)
+    lib = File.join(ROOT, 'gems', 'codetracer-pure-ruby-recorder', 'lib')
+    Utf8IO.capture3(CLEAN_ENV, RbConfig.ruby, '-I', lib, script, *args, chdir: @root)
+  end
+
+  def write_driver(source)
+    path = File.join(@root, 'driver.rb')
+    File.write(path, source)
+    path
+  end
+
   def written_output(trace)
     trace.filter_map { |event| event.dig('Event', 'content') if event.dig('Event', 'kind')&.zero? }
   end
@@ -328,6 +339,71 @@ class PureRecorderCliTest < Minitest::Test
     functions = trace.filter_map { |event| event.dig('Function', 'name') }
     refute(functions.any? { |name| name.include?('double') }, "a gem method was recorded: #{functions.inspect}")
     assert_equal ["42\n"], written_output(trace)
+  end
+
+  # A library caller of `trace_ruby_file` continues after it returns, so
+  # `$0` / `$PROGRAM_NAME` must be the caller's again: after a normal end,
+  # after an exception the program leaves uncaught, and after the program
+  # calls `exit`.
+  def test_trace_ruby_file_restores_the_caller_program_name
+    {
+      'normal' => "puts 'ok'\n",
+      'exception' => "raise 'boom'\n",
+      'exit' => "exit 3\n"
+    }.each do |ending, source|
+      program = write_program("#{ending}.rb", source)
+      driver = write_driver(<<~'RUBY')
+        require 'codetracer_pure_ruby_recorder'
+        program, out_dir = ARGV.shift(2)
+        before = $PROGRAM_NAME.dup
+        begin
+          status = CodeTracer::PureRubyRecorder.trace_ruby_file(program, out_dir)
+          puts "STATUS=#{status}"
+        rescue SystemExit => e
+          puts "SYSTEM_EXIT=#{e.status}"
+        rescue RuntimeError => e
+          puts "RAISED=#{e.message}"
+        end
+        puts "RESTORED=#{$PROGRAM_NAME == before} AFTER=#{$PROGRAM_NAME}"
+      RUBY
+      stdout, stderr, status = run_ruby(driver, program, File.join(@root, "restore-#{ending}"))
+
+      assert status.success?, "#{ending}: the driver failed\n#{stderr}"
+      assert_includes stdout, 'RESTORED=true',
+                      "#{ending}: trace_ruby_file left the program path in $PROGRAM_NAME\n#{stdout}"
+    end
+  end
+
+  # `load` accepts a Pathname, and `trace_ruby_file(Pathname.new(...), ...)`
+  # worked before `$PROGRAM_NAME` was assigned. `$0` must be a String, so
+  # the path is taken with `File.path`.
+  def test_trace_ruby_file_accepts_a_pathname
+    program = write_program('hello.rb', "puts 'hello'\n")
+    driver = write_driver(<<~'RUBY')
+      require 'codetracer_pure_ruby_recorder'
+      require 'pathname'
+      program, out_dir = ARGV.shift(2)
+      status = CodeTracer::PureRubyRecorder.trace_ruby_file(Pathname.new(program), out_dir)
+      puts "STATUS=#{status}"
+    RUBY
+    stdout, stderr, status = run_ruby(driver, program, File.join(@root, 'pathname'))
+
+    assert status.success?, "Pathname argument raised\n#{stderr}"
+    assert_equal "hello\nSTATUS=0\n", stdout
+  end
+
+  # `exit` in the recorded program still runs `at_exit`, and those handlers
+  # are part of the program: they must see the program name.
+  def test_cli_at_exit_sees_the_program_name_when_the_program_calls_exit
+    write_program('exiting.rb', <<~'RUBY')
+      at_exit { puts "AT_EXIT_DOLLAR0=#{$0}" }
+      exit 3
+    RUBY
+    stdout, stderr, status = record('--out-dir', File.join(@root, 'exit-at-exit'), 'exiting.rb')
+
+    assert_equal 3, status.exitstatus, stderr
+    assert_equal 'exiting.rb', stdout[/AT_EXIT_DOLLAR0=(.+)/, 1],
+                 'an at_exit handler saw the recorder path after the program called exit'
   end
 
   def test_trace_paths_lists_every_recorded_path_in_path_event_order

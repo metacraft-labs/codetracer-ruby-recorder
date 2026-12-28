@@ -169,8 +169,10 @@ class NativeCliTest < Minitest::Test
       [@program, '--', '--format', 'json'],
       [@program, '-f', 'binary'],
       [@program, '--format=json']
-    ].each do |args|
-      out_dir = File.join(@root, "passthrough-#{args.join('-').tr('=', '_')}")
+    ].each_with_index do |args, index|
+      # A number, not the program path: an absolute Windows path contains
+      # `C:`, and a colon is not allowed in a directory name.
+      out_dir = File.join(@root, "passthrough-#{index}")
       stdout, stderr, status = run_cli({}, '--out-dir', out_dir, *args)
 
       assert_predicate status, :success?,
@@ -242,6 +244,75 @@ class NativeCliTest < Minitest::Test
     assert_predicate status, :success?, stderr
     assert_equal "codetracer-ruby-recorder #{expected}\n", stdout
     refute_includes stdout, 'unknown'
+  end
+
+  # A library caller of `trace_ruby_file` continues after it returns, so
+  # `$0` / `$PROGRAM_NAME` must be the caller's again: after a normal end,
+  # after an exception the program leaves uncaught, and after the program
+  # calls `exit`. Leaving the program path in `$0` makes the rest of the
+  # caller's process look like that program.
+  def test_trace_ruby_file_restores_the_caller_program_name
+    {
+      'normal' => "puts 'ok'\n",
+      'exception' => "raise 'boom'\n",
+      'exit' => "exit 3\n"
+    }.each do |ending, source|
+      program = File.join(@root, "#{ending}.rb")
+      File.write(program, source)
+      driver = write_driver(<<~'RUBY')
+        require 'codetracer_ruby_recorder'
+        program, out_dir = ARGV.shift(2)
+        before = $PROGRAM_NAME.dup
+        begin
+          status = CodeTracer::RubyRecorder.trace_ruby_file(program, out_dir)
+          puts "STATUS=#{status}"
+        rescue SystemExit => e
+          puts "SYSTEM_EXIT=#{e.status}"
+        rescue RuntimeError => e
+          puts "RAISED=#{e.message}"
+        end
+        puts "RESTORED=#{$PROGRAM_NAME == before} AFTER=#{$PROGRAM_NAME}"
+      RUBY
+      stdout, stderr, status = run_ruby(driver, program, File.join(@root, "restore-#{ending}"))
+
+      assert_predicate status, :success?, "#{ending}: the driver failed\n#{stderr}"
+      assert_includes stdout, 'RESTORED=true',
+                      "#{ending}: trace_ruby_file left the program path in $PROGRAM_NAME\n#{stdout}"
+    end
+  end
+
+  # `load` accepts a Pathname, and `trace_ruby_file(Pathname.new(...), ...)`
+  # worked before `$PROGRAM_NAME` was assigned. `$0` must be a String, so
+  # the path is taken with `File.path`.
+  def test_trace_ruby_file_accepts_a_pathname
+    driver = write_driver(<<~'RUBY')
+      require 'codetracer_ruby_recorder'
+      require 'pathname'
+      program, out_dir = ARGV.shift(2)
+      status = CodeTracer::RubyRecorder.trace_ruby_file(Pathname.new(program), out_dir)
+      puts "STATUS=#{status}"
+    RUBY
+    stdout, stderr, status = run_ruby(driver, @program, File.join(@root, 'pathname'))
+
+    assert_predicate status, :success?, "Pathname argument raised\n#{stderr}"
+    assert_includes stdout, 'ARGS=[]'
+    assert_includes stdout, 'STATUS=0'
+  end
+
+  # `exit` in the recorded program still runs `at_exit`, and those handlers
+  # are part of the program: they must see the program name, as they would
+  # under `ruby <program>`.
+  def test_cli_at_exit_sees_the_program_name_when_the_program_calls_exit
+    program = File.join(@root, 'exiting.rb')
+    File.write(program, <<~'RUBY')
+      at_exit { puts "AT_EXIT_DOLLAR0=#{$0}" }
+      exit 3
+    RUBY
+    stdout, stderr, status = run_cli({}, '--out-dir', File.join(@root, 'exit-at-exit'), 'exiting.rb')
+
+    assert_equal 3, status.exitstatus, stderr
+    assert_includes stdout, 'AT_EXIT_DOLLAR0=exiting.rb',
+                    'an at_exit handler saw the recorder path after the program called exit'
   end
 
   # `RubyRecorder.trace_ruby_file` is a library entry point as well as the
