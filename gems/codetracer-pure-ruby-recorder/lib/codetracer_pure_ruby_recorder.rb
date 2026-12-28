@@ -237,9 +237,31 @@ module CodeTracer
     end
 
     def ignored_path?(path)
-      return true if @ignore_list.any? { |own| path == own || File.expand_path(path) == own }
+      return true if @ignore_list.any? { |entry| ignore_entry_matches?(path, entry) }
 
       CodeTracer::IgnorePath.ignore?(path, program: @program_path, roots: @ignore_roots, keep: @keep_paths)
+    end
+
+    # `ignore` is public. A folder entry such as `helpers/` still leaves
+    # out that folder and everything below it, matching a part of the
+    # path the way the previous substring check did.
+    def ignore_entry_matches?(path, entry)
+      entry = entry.to_s
+      return true if path.include?(entry)
+
+      folder = entry.sub(%r{/+\z}, '')
+      return false if folder.empty?
+
+      expanded_folder = File.expand_path(folder)
+      candidates = [path.to_s, File.expand_path(path)]
+      begin
+        candidates << File.realpath(path)
+      rescue StandardError
+      end
+      candidates.any? do |candidate|
+        candidate == folder || candidate.start_with?("#{folder}/") ||
+          candidate == expanded_folder || candidate.start_with?("#{expanded_folder}/")
+      end
     end
 
     def configure_ignored_paths(program = nil)

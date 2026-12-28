@@ -20,7 +20,10 @@
 # * the recorder's own files (and the Rack middleware gem when it is loaded).
 #
 # The program being recorded is kept even when it lies inside a gem
-# folder: that gem's root is dropped from the ignore list for this run.
+# folder: that gem's root is a keep prefix for this run. When a keep
+# prefix and an ignore root both match, the longer (more specific)
+# folder wins, so `Gem.path` does not hide `lib/` beside the gem's
+# entry file.
 #
 # Paths are expanded and, when the file exists, resolved through symlinks
 # so a version-manager shim or a relative program path still matches.
@@ -46,15 +49,9 @@ module CodeTracer
     # CLI loaded, or nil for the library API.
     def configuration(program: nil)
       keep = program_keep_paths(program)
-      roots = ignore_roots
-      # Drop only the gem that *is* the program, not the whole gem home:
-      # a program stored under `<gem home>/gems/myapp-1.0/` must still be
-      # recorded, while the other gems in that home stay library code.
-      program_gems = gem_roots_containing(keep)
-      roots = roots.reject do |root|
-        program_gems.any? { |gem_root| same_path?(root, gem_root) }
-      end
-      [roots, keep]
+      gem_root = installed_gem_root_containing(program)
+      keep.concat(path_forms(gem_root)) if gem_root
+      [ignore_roots, keep.uniq]
     end
 
     def ignore?(path, program: nil, roots: nil, keep: nil)
@@ -66,11 +63,11 @@ module CodeTracer
 
       roots, keep = configuration(program: program) if roots.nil? || keep.nil?
       candidates = path_forms(path)
-      return false if candidates.any? { |candidate| keep.any? { |kept| same_path?(candidate, kept) } }
+      best_keep = longest_match(candidates, keep)
+      best_root = longest_match(candidates, roots)
+      return false if best_keep && (best_root.nil? || best_keep >= best_root)
 
-      candidates.any? do |candidate|
-        roots.any? { |root| under?(candidate, root) }
-      end
+      !best_root.nil?
     end
 
     def ignore_roots
@@ -87,47 +84,93 @@ module CodeTracer
 
     def gem_roots
       roots = []
+      roots.concat(gem_homes)
       if defined?(Gem)
-        roots.concat(Array(Gem.path))
-        roots << Gem.default_dir if Gem.default_dir
-        roots << Gem.dir if Gem.respond_to?(:dir) && Gem.dir
         Gem.loaded_specs.each_value do |spec|
           roots << spec.full_gem_path if spec.respond_to?(:full_gem_path)
         end
       end
-      if defined?(Bundler)
-        roots << Bundler.bundle_path.to_s if Bundler.respond_to?(:bundle_path)
-        begin
-          Bundler.load.specs.each do |spec|
-            roots << spec.full_gem_path if spec.respond_to?(:full_gem_path)
-          end
-        rescue StandardError
-          # Bundler is present but not set up for this process.
+      roots.concat(bundler_gem_roots)
+      roots
+    end
+
+    def gem_homes
+      homes = []
+      if defined?(Gem)
+        homes.concat(Array(Gem.path))
+        homes << Gem.default_dir if Gem.default_dir
+        homes << Gem.dir if Gem.respond_to?(:dir) && Gem.dir
+      end
+      homes.concat(bundler_bundle_paths)
+      homes.compact
+    end
+
+    # Bundler raises GemfileNotFound from `bundle_path` / `load` when the
+    # process has required Bundler but has no Gemfile. That must not abort
+    # the recording.
+    def bundler_bundle_paths
+      return [] unless defined?(Bundler)
+
+      paths = []
+      begin
+        paths << Bundler.bundle_path.to_s if Bundler.respond_to?(:bundle_path)
+      rescue Exception
+        # Bundler is present but not set up for this process.
+      end
+      paths
+    end
+
+    def bundler_gem_roots
+      return [] unless defined?(Bundler)
+
+      roots = []
+      begin
+        Bundler.load.specs.each do |spec|
+          roots << spec.full_gem_path if spec.respond_to?(:full_gem_path)
         end
+      rescue Exception
+        # Bundler is present but not set up for this process.
       end
       roots
     end
 
-    def gem_roots_containing(keep_paths)
-      return [] if keep_paths.empty?
+    def installed_gem_root_containing(program)
+      return nil if program.nil? || program.to_s.empty?
 
-      candidates = []
+      forms = path_forms(program.to_s)
+      gem_homes.each do |home|
+        gem_install_dirs(home).each do |gems_dir|
+          forms.each do |form|
+            next unless under?(form, gems_dir)
+
+            name = form[(normalize(gems_dir).length + 1)..].to_s.split('/').first
+            return File.join(gems_dir, name) if name && !name.empty?
+          end
+        end
+      end
+
+      spec_roots = []
       if defined?(Gem)
         Gem.loaded_specs.each_value do |spec|
-          candidates << spec.full_gem_path if spec.respond_to?(:full_gem_path)
+          spec_roots << spec.full_gem_path if spec.respond_to?(:full_gem_path)
         end
       end
-      if defined?(Bundler)
-        begin
-          Bundler.load.specs.each do |spec|
-            candidates << spec.full_gem_path if spec.respond_to?(:full_gem_path)
-          end
-        rescue StandardError
-        end
+      spec_roots.concat(bundler_gem_roots)
+      canonical_roots(spec_roots).find do |gem_root|
+        forms.any? { |form| under?(form, gem_root) }
       end
-      canonical_roots(candidates).select do |gem_root|
-        keep_paths.any? { |path| under?(path, gem_root) }
+    end
+
+    def gem_install_dirs(home)
+      dirs = []
+      gems_dir = File.join(home.to_s, 'gems')
+      dirs << gems_dir if File.directory?(gems_dir)
+      Dir.glob(File.join(home.to_s, 'ruby', '*', 'gems')).each do |path|
+        dirs << path if File.directory?(path)
       end
+      dirs
+    rescue StandardError
+      []
     end
 
     def recorder_roots
@@ -186,6 +229,19 @@ module CodeTracer
       return false if path.empty? || root.empty?
 
       path == root || path.start_with?("#{root}/")
+    end
+
+    def longest_match(candidates, prefixes)
+      best = nil
+      candidates.each do |candidate|
+        prefixes.each do |prefix|
+          next unless under?(candidate, prefix)
+
+          length = normalize(prefix).length
+          best = length if best.nil? || length > best
+        end
+      end
+      best
     end
   end
 end

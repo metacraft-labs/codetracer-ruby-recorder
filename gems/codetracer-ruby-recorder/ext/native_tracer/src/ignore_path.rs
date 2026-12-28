@@ -49,16 +49,34 @@ impl IgnorePathFilter {
         }
 
         let forms = path_forms(path);
-        if forms
-            .iter()
-            .any(|form| self.keep.iter().any(|kept| form == kept))
-        {
-            return false;
+        let best_keep = longest_match(&forms, &self.keep);
+        let best_root = longest_match(&forms, &self.roots);
+        if let Some(keep_len) = best_keep {
+            if best_root
+                .map(|root_len| keep_len >= root_len)
+                .unwrap_or(true)
+            {
+                return false;
+            }
         }
-        forms
-            .iter()
-            .any(|form| self.roots.iter().any(|root| under(form, root)))
+        best_root.is_some()
     }
+}
+
+fn longest_match(forms: &[String], prefixes: &[String]) -> Option<usize> {
+    let mut best = None;
+    for form in forms {
+        for prefix in prefixes {
+            if under(form, prefix) {
+                let length = prefix.len();
+                best = Some(
+                    best.map(|current: usize| current.max(length))
+                        .unwrap_or(length),
+                );
+            }
+        }
+    }
+    best
 }
 
 fn path_forms(path: &str) -> Vec<String> {

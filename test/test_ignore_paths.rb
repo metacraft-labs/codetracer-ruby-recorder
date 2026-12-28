@@ -361,7 +361,9 @@ class IgnorePathsTest < Minitest::Test
   end
 
   def test_ruby_rule_matches_the_shared_decision_table
-    require File.join(ROOT, 'gems/codetracer-pure-ruby-recorder/lib/codetracer/ignore_path')
+    unless defined?(CodeTracer::IgnorePath)
+      require File.join(ROOT, 'gems/codetracer-pure-ruby-recorder/lib/codetracer/ignore_path')
+    end
     table = IgnorePathCases.load
     table[:cases].each do |row|
       ignored = CodeTracer::IgnorePath.ignore?(
