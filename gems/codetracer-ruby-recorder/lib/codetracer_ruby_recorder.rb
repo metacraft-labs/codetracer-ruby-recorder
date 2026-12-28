@@ -18,6 +18,7 @@ require 'fileutils'
 require 'rbconfig'
 require_relative 'codetracer/kernel_patches'
 require_relative 'codetracer/native'
+require_relative 'codetracer/ignore_path'
 
 module CodeTracer
   class RubyRecorder
@@ -110,6 +111,13 @@ module CodeTracer
       trace_ruby_file(program, out_dir, program_args)
     end
 
+    def self.configure_ignored_paths(native_recorder, program = nil)
+      return if native_recorder.nil?
+
+      roots, keep = CodeTracer::IgnorePath.configuration(program: program)
+      native_recorder.configure_ignored_paths(roots, keep)
+    end
+
     # The path a recorded source file takes under `meta_dat/sources/`: the
     # recorded path with its root removed. On POSIX that is the leading `/`.
     # On Windows it is the drive (`C:`) and the separator after it, because
@@ -138,6 +146,8 @@ module CodeTracer
     def self.trace_ruby_file(program, out_dir, program_args = [])
       recorder = RubyRecorder.new(out_dir)
       return 1 unless recorder.available?
+
+      recorder.configure_ignored_paths(program)
 
       ENV['CODETRACER_RUBY_RECORDER_OUT_DIR'] = out_dir
       bundle_source_file(program, out_dir)
@@ -199,16 +209,24 @@ module CodeTracer
     def initialize(out_dir)
       @recorder = nil
       @active = false
+      @program = nil
       load_native_recorder(out_dir)
+      configure_ignored_paths
     end
 
     # Start the recorder and install kernel patches
     def start
       return if @active || @recorder.nil?
 
+      configure_ignored_paths(@program)
       @recorder.enable_tracing
       CodeTracer::KernelPatches.install(self)
       @active = true
+    end
+
+    def configure_ignored_paths(program = nil)
+      @program = program unless program.nil?
+      self.class.configure_ignored_paths(@recorder, @program)
     end
 
     # Stop the recorder and remove kernel patches

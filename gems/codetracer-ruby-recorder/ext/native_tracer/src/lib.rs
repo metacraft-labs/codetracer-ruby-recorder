@@ -10,6 +10,9 @@ use std::{
     string::FromUtf8Error,
 };
 
+mod ignore_path;
+use ignore_path::IgnorePathFilter;
+
 use codetracer_trace_types::{
     EventLogKind, FullValueRecord, Line, TypeId, TypeKind, ValueRecord, NONE_TYPE_ID,
 };
@@ -383,31 +386,8 @@ struct Recorder {
     /// `ValueRecord` trees when encoding Ruby values.  Reset between
     /// each top-level value encoding.
     streaming_encoder: StreamingValueEncoder,
-}
-
-fn should_ignore_path(path: &str) -> bool {
-    const PATTERNS: [&str; 5] = [
-        "codetracer_ruby_recorder.rb",
-        "lib/ruby",
-        "recorder.rb",
-        "codetracer_pure_ruby_recorder.rb",
-        "gems/",
-    ];
-    if path.starts_with("<internal:") {
-        return true;
-    }
-    // A gem's specification is Ruby that RubyGems evaluates whenever it
-    // activates the gem, and it lives in `<gem home>/specifications/`, beside
-    // `gems/` rather than inside it. In a per-user gem home
-    // (`~/.local/share/gem/ruby/<ver>/`) neither pattern above covers it, so a
-    // gem activated lazily mid-request (Ruby 3.4's error_highlight loading
-    // prism while an exception is being reported, for one) recorded steps in
-    // the gemspec, and a request's last step landed there instead of in the
-    // application.
-    if path.ends_with(".gemspec") {
-        return true;
-    }
-    PATTERNS.iter().any(|p| path.contains(p))
+    /// Location-based ignore roots, keep-paths, and the per-path cache.
+    ignore_filter: IgnorePathFilter,
 }
 
 /// Whether the event belongs to one of the recorder's own frames, judged by
@@ -416,7 +396,7 @@ fn should_ignore_path(path: &str) -> bool {
 /// `CodeTracerNativeRecorder`.
 ///
 /// The recorder's frames are recognised by receiver, and by source path in
-/// [`should_ignore_path`], never by method name. A program's own method named
+/// [`IgnorePathFilter::should_ignore`], never by method name. A program's own method named
 /// `start`, `stop`, `flush_trace`, `record_event`, `enable_tracing` or
 /// `disable_tracing` (an `Engine#start`, a `Server#stop`) is one of the
 /// program's calls like any other. Filtering those names dropped its call and
@@ -494,6 +474,7 @@ unsafe extern "C" fn ruby_recorder_alloc(klass: VALUE) -> VALUE {
         },
         out_dir: String::new(),
         streaming_encoder: StreamingValueEncoder::new(),
+        ignore_filter: IgnorePathFilter::default(),
     });
     // Bind the trusted native Binding#receiver rather than evaluating `self`,
     // whose context is the current C-method receiver.
@@ -1174,6 +1155,27 @@ unsafe extern "C" fn initialize(self_val: VALUE, out_dir: VALUE, format: VALUE) 
     Qnil.into()
 }
 
+unsafe fn ruby_string_array(val: VALUE) -> Vec<String> {
+    if NIL_P(val) || !RB_TYPE_P(val, rb_sys::ruby_value_type::RUBY_T_ARRAY) {
+        return Vec::new();
+    }
+    let len = RARRAY_LEN(val) as usize;
+    (0..len)
+        .map(|i| rstring_checked_or_empty(rb_ary_entry(val, i as c_long)))
+        .collect()
+}
+
+/// Install the ignore roots and keep-paths computed by
+/// `CodeTracer::IgnorePath.configuration`. Called from the Ruby wrapper
+/// before tracing starts, and again if the program path is known.
+unsafe extern "C" fn configure_ignored_paths(self_val: VALUE, roots: VALUE, keep: VALUE) -> VALUE {
+    let recorder = &mut *get_recorder(self_val);
+    recorder
+        .ignore_filter
+        .configure(ruby_string_array(roots), ruby_string_array(keep));
+    Qnil.into()
+}
+
 unsafe extern "C" fn flush_trace(self_val: VALUE) -> VALUE {
     let recorder_ptr = get_recorder(self_val);
     let recorder = &mut *recorder_ptr;
@@ -1282,7 +1284,7 @@ unsafe fn handle_traced_event(recorder: &mut Recorder, arg: *mut rb_trace_arg_t)
     let ev: rb_event_flag_t = rb_tracearg_event_flag(arg);
     let path = rstring_checked_or_empty(rb_tracearg_path(arg));
     let line = ruby_integer_to_i64(rb_tracearg_lineno(arg)).unwrap_or(0);
-    if should_ignore_path(&path) || should_ignore_receiver(arg) {
+    if recorder.ignore_filter.should_ignore(&path) || should_ignore_receiver(arg) {
         return;
     }
 
@@ -2006,6 +2008,12 @@ pub extern "C" fn Init_codetracer_ruby_recorder() {
             c"enable_tracing".as_ptr() as *const c_char,
             ruby_method(enable_tracing as *const ()),
             0,
+        );
+        rb_define_method(
+            class,
+            c"configure_ignored_paths".as_ptr() as *const c_char,
+            ruby_method(configure_ignored_paths as *const ()),
+            2,
         );
         rb_define_method(
             class,

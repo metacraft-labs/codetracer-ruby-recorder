@@ -181,16 +181,20 @@ class PureRecorderCliTest < Minitest::Test
   end
 
   # An installed gem is library code, not the program: like the production
-  # recorder, the pure recorder records nothing from a file under a `gems/`
-  # directory, so a call into it adds no steps, paths or functions.
+  # recorder, the pure recorder records nothing from a gem installed under
+  # `<gem home>/gems/`, so a call into it adds no steps, paths or functions.
+  # The gem home is a real `Gem.path` entry, not merely a folder named
+  # `gems/` in the user's project.
   def test_code_under_a_gems_directory_is_not_recorded
-    lib_dir = File.join(@root, 'vendor', 'gems', 'demo-1.0', 'lib')
+    gem_home = File.join(@root, 'gem-home')
+    lib_dir = File.join(gem_home, 'gems', 'demo-1.0', 'lib')
     FileUtils.mkdir_p(lib_dir)
     File.write(File.join(lib_dir, 'demo.rb'), "module Demo\n  def self.double(value)\n    value * 2\n  end\nend\n")
     program = write_program('uses_gem.rb', "require #{File.join(lib_dir, 'demo').inspect}\nputs Demo.double(21)\n")
     out_dir = File.join(@root, 'out')
 
-    stdout, stderr, status = record('--out-dir', out_dir, program)
+    stdout, stderr, status = record('--out-dir', out_dir, program,
+                                    env: { 'GEM_HOME' => gem_home, 'GEM_PATH' => gem_home })
     assert status.success?, stderr
     assert_equal "42\n", stdout
 

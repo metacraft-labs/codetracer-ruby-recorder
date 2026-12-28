@@ -50,9 +50,10 @@ Request spans — two more things that cost real time:
   framework first, instead of running under `bin/codetracer-ruby-recorder`,
   which arms the hook before it loads the program.
 
-* No trace filter is needed for web recordings. `should_ignore_path` already
-  drops `gems/` and `lib/ruby`, which is where Sinatra, Rails, Rack and the
-  CodeTracer middleware live, so an eight-request Sinatra session is ~750 steps
+* No trace filter is needed for web recordings. The ignore check drops this
+  Ruby's standard library, installed gems (`Gem.path`), and the recorder's
+  own files, which is where Sinatra, Rails, Rack and the CodeTracer
+  middleware live, so an eight-request Sinatra session is ~750 steps
   in three files. (The Python recorder needed a whole `trace_filter.toml` for
   the same request-span work.)
 
@@ -109,6 +110,7 @@ Stdout capture (`lib/codetracer/kernel_patches.rb`, identical in both gems;
   nothing, `STDOUT.write` still records, and `STDOUT.reopen(file)` stays stdout
   (reopen keeps the descriptor). `test/test_stdout_receiver_identity.rb` checks
   this for both recorders, including a second session in one process.
-* The pure recorder's library API (`PureRubyRecorder.new(dir).start`) applies
-  none of the CLI's ignore patterns (`lib/ruby`, `gems/`, ...): a `require`
-  made inside such a session traces all of RubyGems and is very slow.
+* The pure recorder's library API (`PureRubyRecorder.new(dir).start`) uses
+  the same location-based ignore rule as the CLI (stdlib, installed gems,
+  the recorder's own files). A `require` of stdlib or an installed gem
+  inside such a session is not recorded.
