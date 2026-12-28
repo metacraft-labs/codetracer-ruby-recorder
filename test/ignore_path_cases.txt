@@ -1,0 +1,33 @@
+# Shared keep/ignore cases for the Ruby IgnorePath rule and the native
+# IgnorePathFilter. Both test suites read this file.
+#
+# roots: location prefixes a recording leaves out
+# keep:  files or folders a recording always keeps
+# case:  ignore|keep <path>
+#
+# The most specific prefix wins: a gem folder under keep is recorded even
+# when a parent gem home is an ignore root.
+
+roots:
+/opt/ruby/lib/ruby
+/tmp/gem-home
+/repo/gems/codetracer-ruby-recorder
+
+keep:
+/home/me/calc.rb
+/tmp/gem-home/gems/demo-1.0
+
+cases:
+keep	/home/me/calc.rb
+keep	/home/me/my_recorder.rb
+keep	/home/me/lib/ruby_scripts/app.rb
+keep	/home/me/gems/myapp/calc.rb
+ignore	/opt/ruby/lib/ruby/3.2.0/set.rb
+ignore	/opt/ruby/lib/ruby/3.2.0/csv.rb
+keep	/opt/ruby/lib/ruby_scripts/app.rb
+ignore	<internal:kernel>
+ignore	/tmp/gem-home/specifications/demo-1.0.gemspec
+ignore	/repo/gems/codetracer-ruby-recorder/lib/codetracer_ruby_recorder.rb
+ignore	/tmp/gem-home/gems/other-1.0/lib/other.rb
+keep	/tmp/gem-home/gems/demo-1.0/bin/demo.rb
+keep	/tmp/gem-home/gems/demo-1.0/lib/demo.rb

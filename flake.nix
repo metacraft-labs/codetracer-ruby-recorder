@@ -141,8 +141,9 @@
           installPhase = ''
             GEM_ROOT="$NIX_BUILD_TOP/$sourceRoot/gems/codetracer-ruby-recorder"
 
-            # Preserve gems/ path component — the native recorder's should_ignore_path()
-            # in Rust uses "gems/" as an ignore pattern to avoid tracing kernel_patches.rb.
+            # Keep the historical $out/gems layout used by consumers'
+            # symlinkJoin. Ignore decisions use the recorder's real install
+            # location, not a `gems/` path component.
             mkdir -p $out/gems/bin $out/gems/lib/codetracer $out/gems/ext/native_tracer/target/release
 
             # Copy compiled .so (Rust cdylib produces lib<name>.so on Linux, lib<name>.dylib on macOS)
@@ -158,6 +159,10 @@
             cp "$GEM_ROOT/lib/codetracer/kernel_patches.rb" $out/gems/lib/codetracer/
             # The request-span emission facade the Rack middleware talks to.
             cp "$GEM_ROOT/lib/codetracer/native.rb" $out/gems/lib/codetracer/
+            # Location-based ignore roots, loaded by the Ruby wrapper.
+            cp "$GEM_ROOT/lib/codetracer/ignore_path.rb" $out/gems/lib/codetracer/
+            # `--version` reads `$out/version.txt` from `$out/gems/lib`.
+            cp "$NIX_BUILD_TOP/$sourceRoot/version.txt" $out/version.txt
 
             # Copy bin entry script
             cp "$GEM_ROOT/bin/codetracer-ruby-recorder" $out/gems/bin/
@@ -403,6 +408,8 @@
               mkdir -p $out/gems/bin $out/gems/lib
               cp -Lr ./gems/codetracer-pure-ruby-recorder/bin/codetracer-pure-ruby-recorder $out/gems/bin/
               cp -Lr ./gems/codetracer-pure-ruby-recorder/lib/* $out/gems/lib/
+              # `--version` reads `$out/version.txt` from `$out/gems/lib`.
+              cp -Lr ./version.txt $out/version.txt
               mkdir -p $out/bin
               ln -s $out/gems/bin/codetracer-pure-ruby-recorder $out/bin/codetracer-pure-ruby-recorder
             '';

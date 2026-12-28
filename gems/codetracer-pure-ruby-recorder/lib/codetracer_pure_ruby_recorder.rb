@@ -23,6 +23,7 @@ require 'optparse'
 require_relative 'recorder'
 require_relative 'codetracer/assignment_reconstructor'
 require_relative 'codetracer/kernel_patches'
+require_relative 'codetracer/ignore_path'
 
 module CodeTracer
   class PureRubyRecorder
@@ -151,13 +152,7 @@ module CodeTracer
       tracer = PureRubyRecorder.new(out_dir, debug: ENV['CODETRACER_RUBY_RECORDER_DEBUG'] == '1')
 
       tracer.record.register_call('', 1, '<top-level>', [])
-      tracer.ignore('lib/ruby')
-      tracer.ignore('codetracer_pure_ruby_recorder.rb')
-      tracer.ignore(File.expand_path(__FILE__))
-      tracer.ignore('recorder.rb')
-      tracer.ignore('assignment_reconstructor.rb')
-      tracer.ignore('<internal:')
-      tracer.ignore('gems/')
+      tracer.configure_ignored_paths(program)
 
       # Exit status (the shared recorder CLI convention), the same as the native
       # recorder's: an exception the traced program leaves uncaught, its
@@ -216,6 +211,9 @@ module CodeTracer
       @out_dir = out_dir
       @debug = debug
       @call_depth = 0
+      @program_path = nil
+      @ignore_cache = {}
+      configure_ignored_paths
       @record.debug = debug if @record.respond_to?(:debug=)
       # Assignment-event reconstructor.  We attach a variable
       # resolver that delegates id minting to TraceRecord so the
@@ -228,11 +226,53 @@ module CodeTracer
     end
 
     def tracks_call?(tp)
-      tp.path.end_with?('.rb') && !@ignore_list.any? { |path| tp.path.include?(path) }
+      return false unless tp.path.end_with?('.rb')
+
+      cached = @ignore_cache[tp.path]
+      if cached.nil?
+        cached = ignored_path?(tp.path)
+        @ignore_cache[tp.path] = cached
+      end
+      !cached
+    end
+
+    def ignored_path?(path)
+      return true if @ignore_list.any? { |entry| ignore_entry_matches?(path, entry) }
+
+      CodeTracer::IgnorePath.ignore?(path, program: @program_path, roots: @ignore_roots, keep: @keep_paths)
+    end
+
+    # `ignore` is public. A folder entry such as `helpers/` still leaves
+    # out that folder and everything below it, matching a part of the
+    # path the way the previous substring check did.
+    def ignore_entry_matches?(path, entry)
+      entry = entry.to_s
+      return true if path.include?(entry)
+
+      folder = entry.sub(%r{/+\z}, '')
+      return false if folder.empty?
+
+      expanded_folder = File.expand_path(folder)
+      candidates = [path.to_s, File.expand_path(path)]
+      begin
+        candidates << File.realpath(path)
+      rescue StandardError
+      end
+      candidates.any? do |candidate|
+        candidate == folder || candidate.start_with?("#{folder}/") ||
+          candidate == expanded_folder || candidate.start_with?("#{expanded_folder}/")
+      end
+    end
+
+    def configure_ignored_paths(program = nil)
+      @program_path = program unless program.nil?
+      @ignore_roots, @keep_paths = CodeTracer::IgnorePath.configuration(program: @program_path)
+      @ignore_cache = {}
     end
 
     def ignore(path)
       @ignore_list << path
+      @ignore_cache = {}
     end
 
     def setup_tracepoints
@@ -504,6 +544,9 @@ module CodeTracer
     end
 
     def start
+      # Refresh gem roots: Bundler and lazily loaded specs may have
+      # appeared since `initialize`.
+      configure_ignored_paths
       # Set before the tracepoints are enabled: the callbacks they fire
       # re-enable them only while it is set (see `stop`).
       @active = true
