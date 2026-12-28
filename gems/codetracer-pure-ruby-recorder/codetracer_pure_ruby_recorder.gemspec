@@ -1,6 +1,10 @@
 Gem::Specification.new do |spec|
   spec.name          = 'codetracer-pure-ruby-recorder'
-  version_file = File.expand_path('../../version.txt', __dir__)
+  # Prefer the repository-root version.txt when building from a checkout;
+  # the copy shipped inside the gem is what an installed CLI reads.
+  repo_version_file = File.expand_path('../../version.txt', __dir__)
+  gem_version_file = File.expand_path('version.txt', __dir__)
+  version_file = File.file?(repo_version_file) ? repo_version_file : gem_version_file
   spec.version       = File.read(version_file).strip
   spec.authors       = ['Metacraft Labs']
   spec.email         = ['info@metacraft-labs.com']
@@ -10,7 +14,7 @@ Gem::Specification.new do |spec|
   spec.license       = 'MIT'
   spec.homepage      = 'https://github.com/metacraft-labs/codetracer-ruby-recorder'
 
-  spec.files         = Dir['lib/**/*', 'bin/*']
+  spec.files         = Dir['lib/**/*', 'bin/*'] + ['version.txt']
   spec.require_paths = ['lib']
   spec.bindir        = 'bin'
   spec.executables   = ['codetracer-pure-ruby-recorder']
