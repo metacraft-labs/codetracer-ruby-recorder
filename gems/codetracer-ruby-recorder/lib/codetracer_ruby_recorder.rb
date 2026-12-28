@@ -31,6 +31,63 @@ module CodeTracer
       raw.strip.downcase == '1' || raw.strip.downcase == 'true'
     end
 
+    # Version printed by `--version`. An installed gem ships `version.txt`
+    # next to `lib/`; a repository checkout keeps the same file at the
+    # repository root. Either location is enough; `unknown` is only the
+    # last resort when neither file is present.
+    def self.cli_version
+      [
+        File.expand_path('../version.txt', __dir__),
+        File.expand_path('../../../version.txt', __dir__)
+      ].each do |path|
+        return File.read(path).strip if File.file?(path)
+      end
+      'unknown'
+    end
+
+    # Tokens that belong to the recorder itself: everything before the
+    # program name, stopping at `--` or at the first non-option. `--format`
+    # after the program is a program argument, not a recorder flag.
+    # `--out-dir` / `-o` take a value, which is not itself the program.
+    def self.recorder_options_before_program(argv)
+      options = []
+      i = 0
+      while i < argv.length
+        arg = argv[i]
+        break if arg == '--'
+        if arg == '-o' || arg == '--out-dir'
+          options << arg
+          i += 1
+          if i < argv.length
+            options << argv[i]
+            i += 1
+          end
+          next
+        end
+        break unless arg.start_with?('-') && arg != '-'
+
+        options << arg
+        i += 1
+      end
+      options
+    end
+
+    def self.removed_format_flag?(arg)
+      arg == '--format' || arg == '-f' || arg.start_with?('--format=') || arg.start_with?('-f=')
+    end
+
+    # Run +program+ as `ruby <program>` would: `$0` / `$PROGRAM_NAME` is the
+    # program path as given on the command line. `at_exit` handlers are part
+    # of the program, so the previous name is restored only after they have
+    # run. `at_exit` is last-registered-first, therefore the restore is
+    # registered *before* the program is loaded.
+    def self.with_traced_program_name(program)
+      previous = $PROGRAM_NAME
+      $PROGRAM_NAME = program
+      at_exit { $PROGRAM_NAME = previous }
+      yield
+    end
+
     def self.parse_argv_and_trace_ruby_file(argv)
       options = {}
       parser = OptionParser.new do |opts|
@@ -61,9 +118,7 @@ module CodeTracer
           exit
         end
         opts.on('-V', '--version', 'Print version and exit') do
-          version_file = File.join(__dir__, '..', '..', 'version.txt')
-          version = File.exist?(version_file) ? File.read(version_file).strip : 'unknown'
-          puts "codetracer-ruby-recorder #{version}"
+          puts "codetracer-ruby-recorder #{cli_version}"
           exit
         end
       end
@@ -71,7 +126,7 @@ module CodeTracer
       # Reject the legacy --format flag explicitly so callers see a clear
       # failure rather than silently writing CTFS while believing they
       # asked for JSON or binary.  The recorder writes CTFS only.
-      if argv.any? { |a| a == '--format' || a == '-f' || a.start_with?('--format=') || a.start_with?('-f=') }
+      if recorder_options_before_program(argv).any? { |a| removed_format_flag?(a) }
         $stderr.puts 'codetracer-ruby-recorder: error: the --format / -f flag has been removed.'
         $stderr.puts '  The recorder always writes CTFS.  Use `ct print` (shipped with'
         $stderr.puts '  codetracer-trace-format-nim) to convert the recorded *.ct file to JSON.'
@@ -99,7 +154,7 @@ module CodeTracer
         ARGV.clear
         ARGV.concat(program_args)
         begin
-          load program
+          with_traced_program_name(program) { load program }
         ensure
           ARGV.clear
           ARGV.concat(original_argv)
@@ -157,9 +212,10 @@ module CodeTracer
         ARGV.clear
         ARGV.concat(program_args)
 
-        load program
+        with_traced_program_name(program) { load program }
       ensure
-        # Restore original ARGV
+        # Restore original ARGV. `$0` stays the program name until at_exit
+        # handlers have run (see `with_traced_program_name`).
         ARGV.clear
         ARGV.concat(original_argv)
 
