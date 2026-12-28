@@ -76,14 +76,33 @@ module CodeTracer
       arg == '--format' || arg == '-f' || arg.start_with?('--format=') || arg.start_with?('-f=')
     end
 
-    # Run +program+ as `ruby <program>` would: `$0` / `$PROGRAM_NAME` is the
-    # program path as given on the command line. `at_exit` handlers are part
-    # of the program, so the previous name is restored only after they have
-    # run. `at_exit` is last-registered-first, therefore the restore is
-    # registered *before* the program is loaded.
-    def self.with_traced_program_name(program)
+    # `$0` / `$PROGRAM_NAME` must be a String. `File.path` accepts the same
+    # path-like objects `load` does, including Pathname
+    # (https://docs.ruby-lang.org/en/3.4/File.html#method-c-path).
+    def self.program_name_string(program)
+      File.path(program)
+    end
+
+    # Library entry: the caller continues after `trace_ruby_file` returns, so
+    # the previous `$0` is restored in `ensure`. That covers a normal end, an
+    # exception the program leaves uncaught, and `exit` (`SystemExit`).
+    def self.with_library_program_name(program)
       previous = $PROGRAM_NAME
-      $PROGRAM_NAME = program
+      $PROGRAM_NAME = program_name_string(program)
+      begin
+        yield
+      ensure
+        $PROGRAM_NAME = previous
+      end
+    end
+
+    # CLI: `at_exit` handlers are part of the program and run after this
+    # method returns, so the previous name is restored only at process exit.
+    # `at_exit` is last-registered-first, therefore the restore is registered
+    # *before* the program is loaded.
+    def self.with_cli_program_name(program)
+      previous = $PROGRAM_NAME
+      $PROGRAM_NAME = program_name_string(program)
       at_exit { $PROGRAM_NAME = previous }
       yield
     end
@@ -149,20 +168,25 @@ module CodeTracer
       # CODETRACER_RUBY_RECORDER_DISABLED short-circuits the recorder
       # entirely: the target program still runs (so callers get the same
       # stdout / exit behaviour) but no trace is written.
-      if disabled_via_env?
-        original_argv = ARGV.dup
-        ARGV.clear
-        ARGV.concat(program_args)
-        begin
-          with_traced_program_name(program) { load program }
-        ensure
+      # Keep the program name until process exit so `at_exit` still sees it.
+      # `trace_ruby_file` restores `$0` to whatever it was on entry, which
+      # after this assignment is the program path.
+      with_cli_program_name(program) do
+        if disabled_via_env?
+          original_argv = ARGV.dup
           ARGV.clear
-          ARGV.concat(original_argv)
+          ARGV.concat(program_args)
+          begin
+            load program
+          ensure
+            ARGV.clear
+            ARGV.concat(original_argv)
+          end
+          return 0
         end
-        return 0
-      end
 
-      trace_ruby_file(program, out_dir, program_args)
+        trace_ruby_file(program, out_dir, program_args)
+      end
     end
 
     # The path a recorded source file takes under `meta_dat/sources/`: the
@@ -212,10 +236,9 @@ module CodeTracer
         ARGV.clear
         ARGV.concat(program_args)
 
-        with_traced_program_name(program) { load program }
+        with_library_program_name(program) { load program }
       ensure
-        # Restore original ARGV. `$0` stays the program name until at_exit
-        # handlers have run (see `with_traced_program_name`).
+        # Restore original ARGV. `$0` is restored by `with_library_program_name`.
         ARGV.clear
         ARGV.concat(original_argv)
 
