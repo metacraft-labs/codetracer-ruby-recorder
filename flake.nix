@@ -141,8 +141,9 @@
           installPhase = ''
             GEM_ROOT="$NIX_BUILD_TOP/$sourceRoot/gems/codetracer-ruby-recorder"
 
-            # Preserve gems/ path component — the native recorder's should_ignore_path()
-            # in Rust uses "gems/" as an ignore pattern to avoid tracing kernel_patches.rb.
+            # Keep the historical $out/gems layout used by consumers'
+            # symlinkJoin. Ignore decisions use the recorder's real install
+            # location, not a `gems/` path component.
             mkdir -p $out/gems/bin $out/gems/lib/codetracer $out/gems/ext/native_tracer/target/release
 
             # Copy compiled .so (Rust cdylib produces lib<name>.so on Linux, lib<name>.dylib on macOS)
