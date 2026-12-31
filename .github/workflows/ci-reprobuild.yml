@@ -38,6 +38,19 @@ jobs:
       preferred: ubuntu-24.04-arm
       fallback: '["self-hosted","linux","arm64"]'
 
+  # The Windows ARM64 job runs on GitHub's hosted windows-11-arm. The
+  # fallback names the same hosted label on purpose: this job never runs on
+  # our own Windows ARM64 machines, and waits or fails when GitHub's runner
+  # is not available.
+  choose-windows-arm64:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+    uses: metacraft-labs/devops-modules/.github/workflows/reusable-choose-runner.yml@146ea35853f859bcf78cc5da7fa53705a825da30
+    with:
+      preferred: windows-11-arm
+      fallback: '["windows-11-arm"]'
+
   reprobuild:
     name: ${{ matrix.os }}-${{ matrix.arch }} — repro build/test
     strategy:
@@ -78,10 +91,6 @@ jobs:
           - os: windows
             arch: x64
             runner: [self-hosted, windows, x64]
-            tool-provisioning-overrides: "zstd-dev=tarball"
-          - os: windows
-            arch: arm64
-            runner: [self-hosted, windows, arm64]
             tool-provisioning-overrides: "zstd-dev=tarball"
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ matrix.runner }}
@@ -280,6 +289,72 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: reprobuild-logs-linux-arm64
+          path: |
+            .repro/build/*/build-failure-report.json
+            .repro/build/*/build-engine-cache/actions/
+          include-hidden-files: true
+          retention-days: 1
+          if-no-files-found: warn
+
+  # The Windows ARM64 leg of the reprobuild job, as a job of its own, in the
+  # same form as reprobuild-linux-arm64: it runs on the runner
+  # choose-windows-arm64 names and holds no credential that can write.
+  # Sources are read with the job's own token (contents: read); there is no
+  # cache login, no GitHub token for setup-dev-env and no log copy to S3.
+  reprobuild-windows-arm64:
+    name: windows-arm64 — repro build/test
+    needs: choose-windows-arm64
+    permissions:
+      contents: read
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ fromJSON(needs.choose-windows-arm64.outputs.runs_on) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup dev env (reprobuild flavor)
+        uses: metacraft-labs/metacraft-github-actions/setup-dev-env@dev
+        env:
+          # The Reprobuild engine runs as x64 under emulation on Windows ARM64.
+          WINDOWS_DIY_ARCH_OVERRIDE: x64
+        with:
+          # Refuse a sibling-repos entry that overrides a revision repro.lock pins:
+          # the two lists must agree, or the build is not the locked one.
+          on-lock-override: error
+          env-flavor: reprobuild
+          # The Reprobuild engine is the fleet pin, the action's default:
+          # `pins/reprobuild.json` in metacraft-labs/metacraft-github-actions,
+          # with the companion revisions that pinned revision locks.
+          # No attic-token: setup-dev-env then only configures substituter
+          # trust, and the job pushes nothing to the cache.
+          substituters: ${{ vars.SUBSTITUTERS }}
+          trusted-public-keys: ${{ vars.TRUSTED_PUBLIC_KEYS }}
+          attic-cache: ${{ vars.ATTIC_CACHE }}
+          attic-endpoint: ${{ vars.ATTIC_ENDPOINT }}
+
+      - name: repro build
+        # The same build as the reprobuild job's; see the notes there.
+        env:
+          REPRO_TOOL_PROVISIONING_OVERRIDES: zstd-dev=tarball
+        run: dev-exec repro build --tool-provisioning=path
+
+      - name: repro test
+        # The same test collection as the reprobuild job's, not certifying.
+        env:
+          REPRO_TOOL_PROVISIONING_OVERRIDES: zstd-dev=tarball
+        run: dev-exec repro test --no-certify --tool-provisioning=path
+
+      - name: just build (cross-check)
+        run: dev-exec just build
+
+      - name: just test (cross-check)
+        run: dev-exec just test
+
+      # The same diagnostics upload as the reprobuild job; see the note there.
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reprobuild-logs-windows-arm64
           path: |
             .repro/build/*/build-failure-report.json
             .repro/build/*/build-engine-cache/actions/
