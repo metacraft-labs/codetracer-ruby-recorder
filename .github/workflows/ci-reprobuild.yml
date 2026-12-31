@@ -93,6 +93,9 @@ jobs:
         env:
           WINDOWS_DIY_ARCH_OVERRIDE: ${{ runner.os == 'Windows' && runner.arch == 'ARM64' && 'x64' || '' }}
         with:
+          # Refuse a sibling-repos entry that overrides a revision repro.lock pins:
+          # the two lists must agree, or the build is not the locked one.
+          on-lock-override: error
           env-flavor: reprobuild
           # The Reprobuild engine is the fleet pin, the action's default:
           # `pins/reprobuild.json` in metacraft-labs/metacraft-github-actions,
@@ -222,6 +225,9 @@ jobs:
       - name: Setup dev env (reprobuild flavor)
         uses: metacraft-labs/metacraft-github-actions/setup-dev-env@dev
         with:
+          # Refuse a sibling-repos entry that overrides a revision repro.lock pins:
+          # the two lists must agree, or the build is not the locked one.
+          on-lock-override: error
           env-flavor: reprobuild
           # The Reprobuild engine is the fleet pin, the action's default:
           # `pins/reprobuild.json` in metacraft-labs/metacraft-github-actions,

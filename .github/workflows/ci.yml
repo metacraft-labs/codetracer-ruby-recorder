@@ -44,6 +44,9 @@ jobs:
       - name: Setup dev env
         uses: metacraft-labs/metacraft-github-actions/setup-dev-env@dev
         with:
+          # Refuse a sibling-repos entry that overrides a revision repro.lock pins:
+          # the two lists must agree, or the build is not the locked one.
+          on-lock-override: error
           env-flavor: ${{ matrix.flavor }}
           # Trust and populate the org Attic cache. The repo already has
           # these variables and the ATTIC_TOKEN secret; without them every
@@ -101,6 +104,9 @@ jobs:
       - name: Setup dev env
         uses: metacraft-labs/metacraft-github-actions/setup-dev-env@dev
         with:
+          # Refuse a sibling-repos entry that overrides a revision repro.lock pins:
+          # the two lists must agree, or the build is not the locked one.
+          on-lock-override: error
           env-flavor: nix
           # Attic cache: see the build-and-test job.
           substituters: ${{ vars.SUBSTITUTERS }}
@@ -188,6 +194,9 @@ jobs:
       - name: Setup dev env
         uses: metacraft-labs/metacraft-github-actions/setup-dev-env@dev
         with:
+          # Refuse a sibling-repos entry that overrides a revision repro.lock pins:
+          # the two lists must agree, or the build is not the locked one.
+          on-lock-override: error
           env-flavor: nix
           # Attic cache: see the build-and-test job.
           substituters: ${{ vars.SUBSTITUTERS }}
