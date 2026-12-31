@@ -1011,8 +1011,7 @@ class TraceTest < Minitest::Test
   # CTFS-only convention tests (mirror the python / cairo precedent).
   # The recorder CLI convention every CodeTracer recorder shares: output is
   # CTFS only (no `--format`, `ct print` converts), and the env-var fallbacks
-  # are CODETRACER_RUBY_RECORDER_OUT_DIR / _DISABLED.  See
-  # `AUDIT-CTFS-2026-05.md` for the recorder-side follow-up record.
+  # are CODETRACER_RUBY_RECORDER_OUT_DIR / _DISABLED.
   # ---------------------------------------------------------------------------
 
   NATIVE_RECORDER_BIN = 'gems/codetracer-ruby-recorder/bin/codetracer-ruby-recorder'

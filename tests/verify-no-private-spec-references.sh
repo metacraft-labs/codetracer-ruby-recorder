@@ -122,7 +122,7 @@ PLANTED=(
 # Text that must stay clean under every class.
 CLEAN=(
   'storage_endpoint_uri: "local://codetracer-ci/storage-service"'
-  "see AUDIT-CTFS-2026-05.md, README.md and AGENTS.md"
+  "see RELEASE-NOTES-2026-05.md, README.md and AGENTS.md"
   "RFC 8259 section 8.1; MiB; a 64-bit MAX"
 )
 n=0
