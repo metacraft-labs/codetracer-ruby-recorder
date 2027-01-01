@@ -90,10 +90,17 @@ jobs:
             tool-provisioning-overrides: "ruby-recorder-sdk=nix,libclang=nix,zstd-dev=nix"
           - os: windows
             arch: x64
-            runner: [self-hosted, windows, x64]
+            # The ephemeral Windows class, a fresh Windows 11 machine per job,
+            # named as one value; the label array used before also selected the
+            # persistent Windows runners. A setup that hangs on a fresh machine
+            # ends at 100 minutes instead of GitHub's 360.
+            runner: eph-win-x64
+            timeout: 100
             tool-provisioning-overrides: "zstd-dev=tarball"
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ matrix.runner }}
+    # Linux and macOS keep GitHub's default limit (360 minutes).
+    timeout-minutes: ${{ matrix.timeout || 360 }}
     steps:
       - uses: actions/checkout@v4
 

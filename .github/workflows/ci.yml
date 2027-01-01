@@ -25,6 +25,8 @@ jobs:
     name: Build and test (${{ matrix.label }})
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ matrix.runs-on }}
+    # Linux and macOS keep GitHub's default limit (360 minutes).
+    timeout-minutes: ${{ matrix.timeout || 360 }}
     strategy:
       fail-fast: false
       matrix:
@@ -36,7 +38,13 @@ jobs:
             runs-on: [self-hosted, aarch64-darwin]
             flavor: nix
           - label: windows
-            runs-on: [self-hosted, Windows, X64, dev-env-ready]
+            # The ephemeral Windows class: each job gets a fresh Windows 11
+            # machine, and env.ps1 provisions the toolchain from scratch. The
+            # class is named as one value; the label array used before
+            # selected the persistent Windows runners. A hung setup ends at
+            # 100 minutes instead of GitHub's 360.
+            runs-on: eph-win-x64
+            timeout: 100
             flavor: windows-diy
     steps:
       - uses: actions/checkout@v4
