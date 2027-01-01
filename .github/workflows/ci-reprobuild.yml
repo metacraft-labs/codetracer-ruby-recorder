@@ -242,6 +242,7 @@ jobs:
           # `pins/reprobuild.json` in metacraft-labs/metacraft-github-actions,
           # with the companion revisions that pinned revision locks.
           gh-token: ${{ github.token }}
+          repositories: codetracer-ruby-recorder
           # The job's own token lasts as long as the job, so setup-dev-env
           # needs no credential broker here.
           # No attic-token: setup-dev-env then only configures substituter
