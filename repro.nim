@@ -1,5 +1,8 @@
 ## Native Ruby shipping and complete integration graph.
-## Approved contract: codetracer-pm/spec/Testing/Ruby-Repro-Graph-Equivalence.md.
+## Contract: this graph ships the same artifacts as `just build` and runs the
+## real Ruby suites `just test` runs (gem installation, every test/test_*.rb,
+## the CLI convention guard) plus the Cargo tests, unfiltered and without new
+## skips.
 ## Test interpreters execute unchanged real suites; compilation uses typed Cargo
 ## and owning Nim producer actions, with a typed filesystem artifact transform.
 import std/[os, strutils]
@@ -21,6 +24,19 @@ proc rubyAction(tool, id: string; args: seq[string];
     dependencyPolicy = automaticMonitorPolicy(), env = extraEnv,
     scratchDirs = @["test/tmp", ".repro/build/ruby-test-tmp"],
     cacheable = false)
+
+proc gemVersion(): string =
+  ## The gems' version, from ``version.txt`` at this project's root.
+  ##
+  ## Read through ``activeProviderProjectRoot()``, never the working
+  ## directory: a consumer such as CodeTracer runs this recipe as a
+  ## cross-repo producer from its own root. Before a request arrives the
+  ## provider also runs every ``build:`` body once with no project root (the
+  ## startup pass), where nothing this body registers survives; the file is
+  ## not read there, and the version is a placeholder.
+  if providerStartupBodyActive():
+    return "0.0.0"
+  readFile(activeProviderProjectRoot() / "version.txt").strip
 
 package codetracer_ruby_recorder:
   uses:
@@ -80,6 +96,16 @@ package codetracer_ruby_recorder:
       # on Windows too (a MinGW libzstd), and refuses a package without it.
       "zstd-dev"
       "chocolatey"
+    # Workspace siblings, resolved BY PATH: the native extension's
+    # Cargo.toml path-depends on codetracer-trace-format's crates (among
+    # them the Nim-backed codetracer_trace_writer_nim, whose build script
+    # compiles codetracer-trace-format-nim's Nim library), and this recipe
+    # imports codetracer-trace-format-nim's build_writer_artifacts
+    # (ct-print). The storage-contract conformance test calls
+    # codetracer_ctfs::recorder_conformance. Naming them here is what puts
+    # their pinned revisions in this repo's repro.lock.
+    "codetracer-trace-format"
+    "codetracer-trace-format-nim"
 
   # The siblings the launcher-recorder-e2e job
   # (.github/workflows/launcher-recorder-e2e.yml, which calls codetracer's
@@ -122,8 +148,10 @@ package codetracer_ruby_recorder:
     const extension = releaseRoot / ("codetracer_ruby_recorder." & dlext)
     const nimRoot = "../codetracer-trace-format-nim"
     let cargoInputs = @[manifest, root / "Cargo.lock", root / "src",
+      root / "tests",
       "../codetracer-trace-format/Cargo.toml", "../codetracer-trace-format/src",
       "../codetracer-trace-format/codetracer_trace_writer_nim",
+      "../codetracer-trace-format/codetracer_ctfs",
       nimRoot / "src", nimRoot / "include", nimRoot / "build_ffi.nims",
       nimRoot / "build_ffi_flags.nim"]
     let buildEnv =
@@ -203,8 +231,8 @@ package codetracer_ruby_recorder:
         else: @["gcc"]
       let gemInstall = rubyAction("ruby-recorder-sdk", "codetracer-ruby-recorder.gem-installation",
         @["-Itest", "test/gem_installation.rb"], @[abi, testsRun.action], testInputs,
-        outputs = @["gems/codetracer-ruby-recorder/codetracer-ruby-recorder-" & readFile("version.txt").strip & ".gem",
-          "gems/codetracer-pure-ruby-recorder/codetracer-pure-ruby-recorder-" & readFile("version.txt").strip & ".gem"],
+        outputs = @["gems/codetracer-ruby-recorder/codetracer-ruby-recorder-" & gemVersion() & ".gem",
+          "gems/codetracer-pure-ruby-recorder/codetracer-pure-ruby-recorder-" & gemVersion() & ".gem"],
         extraEnv = testEnv,
         refs = @["just", "cargo", "rustc", "nim", "nimble", "git", "bash",
           "capnp", "zstd", "cp", "mv", "rm", "readlink"] & gemCompilerRefs)

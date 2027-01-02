@@ -65,9 +65,10 @@ ReturnRecord = Struct.new(:return_value) do
 end
 
 StepRecord = Struct.new(:path_id, :line, :column) do
-  # `column` mirrors M14's `StepRecord.column: Option<Line>`. When `nil`
-  # we omit it from the serialised JSON to preserve byte-for-byte
-  # backwards compatibility with the pre-M14 fixtures.
+  # `column` mirrors the trace format's `StepRecord.column: Option<Line>`.
+  # When `nil` we omit it from the serialised JSON to preserve byte-for-byte
+  # backwards compatibility with the fixtures recorded before steps carried
+  # a column.
   def to_data_for_json
     res = { path_id: self.path_id, line: line }
     res[:column] = column unless column.nil?
@@ -76,9 +77,9 @@ StepRecord = Struct.new(:path_id, :line, :column) do
 end
 
 # ---------------------------------------------------------------------------
-# M16a: BindVariable + Assignment records
+# BindVariable + Assignment records
 #
-# These mirror the M14 wire-shape used by every recorder (see
+# These mirror the trace format's wire shape used by every recorder (see
 # codetracer_trace_types::TraceLowLevelEvent::{BindVariable, Assignment}).
 # The pure-Ruby recorder emits the JSON form so the existing
 # cross-validation oracle (`test/test_tracer.rb`) can compare against
@@ -261,6 +262,8 @@ class TraceRecord
 
     @step_count = 0
     @value_count = 0
+    # Call events recorded so far; the next call's key (`register_call`).
+    @call_count = 0
 
     # Initialize type indices for this record instance
     @int_type_index = load_type_id(INT, "Integer")
@@ -309,7 +312,7 @@ class TraceRecord
   end
 
   # ----------------------------------------------------------------------
-  # M16a: Assignment / BindVariable emission
+  # Assignment / BindVariable emission
   # ----------------------------------------------------------------------
 
   # Emit a `BindVariable` event for `name`.  Per spec, this is the
@@ -323,16 +326,26 @@ class TraceRecord
   end
 
   # Emit an `Assignment` event with the given (resolved) RValue.  The
-  # `pass_by` field is the abstract assignment kind from the M14
-  # vocabulary (`:Value` or `:Reference`).
+  # `pass_by` field is the abstract assignment kind from the trace
+  # format's vocabulary (`:Value` or `:Reference`).
   def register_assignment(name, rvalue, pass_by: :Value)
     variable_id = load_variable_id(name)
     @events << [:Assignment, AssignmentRecord.new(variable_id, pass_by, rvalue)]
   end
 
+  # Append a `Call` event and return its call key: the call's position
+  # among this trace's Call events, counting from 0, which is how the trace
+  # format numbers calls (`codetracer_trace_writer/src/call_stream.rs` in
+  # https://github.com/metacraft-labs/codetracer-trace-format).  A CLI
+  # recording opens with the `<top-level>` call, so the program's first
+  # method call is call 1.  `RValue::FunctionReturn { call_key }` names a
+  # call by this key.
   def register_call(path, line, name, args)
     function_id = self.load_function_id(path, line, name)
     @events << [:Call, CallRecord.new(function_id, args)]
+    call_key = @call_count
+    @call_count += 1
+    call_key
   end
 
   def load_function_id(path, line, name)

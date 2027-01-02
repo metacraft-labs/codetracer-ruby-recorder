@@ -5,21 +5,21 @@ require_relative 'span_recorder'
 module CodeTracer
   module Rack
     # Rack middleware that records each HTTP request as a `web-request` span in
-    # the CodeTracer trace container the recorder is producing (RS-M6).
+    # the CodeTracer trace container the recorder is producing.
     #
-    # ## What changed in RS-M6
+    # ## What changed when request spans moved into the container
     #
     # This middleware used to append a row of HTTP metadata to a
     # `codetracer_spans.jsonl` sidecar, and to call a
     # `CodeTracer::Native.begin_span` that had never existed.  It now writes a
-    # span RECORD into the container's `spans.dat` stream (spec:
-    # `codetracer-specs/Trace-Files/CTFS-Request-Span-Streams.md`).
+    # span RECORD into the container's own `spans.dat` stream, which the
+    # trace format defines beside the event streams.
     #
     # The difference that matters is *binding*.  A sidecar row was HTTP
     # metadata with no way back into the recording; a span record names a
     # `(process, thread, step range)` coordinate INSIDE the container, which is
     # what lets CodeTracer's Request Panel seek from a request row into that
-    # request's handler.  RS-M12 removed the sidecar writer entirely — see
+    # request's handler.  The sidecar writer has since been removed entirely — see
     # `span_recorder.rb`.
     #
     # ## Usage

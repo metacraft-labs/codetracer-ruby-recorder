@@ -39,7 +39,7 @@ Consequences worth remembering:
   supervises each recording with an external timeout, so a regression is a
   failing test rather than a hung suite.
 
-RS-M6 (request spans) — two more things that cost real time:
+Request spans — two more things that cost real time:
 
 * Loading a big framework INSIDE the recording is not viable.
   `require "action_controller/railtie"` under an armed event hook took over
@@ -54,7 +54,7 @@ RS-M6 (request spans) — two more things that cost real time:
   drops `gems/` and `lib/ruby`, which is where Sinatra, Rails, Rack and the
   CodeTracer middleware live, so an eight-request Sinatra session is ~750 steps
   in three files. (The Python recorder needed a whole `trace_filter.toml` for
-  the same milestone.)
+  the same request-span work.)
 
 Correlation markers — the shape to copy, and the one trap:
 
@@ -74,3 +74,41 @@ Correlation markers — the shape to copy, and the one trap:
 * `ct print --json-events` does NOT carry the IO metadata slot, so it cannot see
   markers. `ct print --markers --json-out` is the view that decodes them;
   `test/ct_print_support.rb#ct_print_markers` wraps it.
+
+Stdout capture (`lib/codetracer/kernel_patches.rb`, identical in both gems;
+`test/test_kernel_patches.rb` fails if the copies drift):
+
+* Never convert an output argument twice. The Kernel wrappers convert each
+  argument once (to_s / to_ary / inspect, as Ruby does) and write the converted
+  bytes with IO's own `write`. A wrapper that converts "for the Event" and then
+  lets the original method convert again runs a user's `to_s` twice.
+* Ruby writes each `puts`/`print`/`p` argument right after converting it, so
+  a conversion that itself prints lands between arguments. The wrappers keep
+  converted-but-unwritten arguments in a pending frame shared by all threads
+  and fibers (a `to_s` may print from another thread or an Enumerator fiber),
+  and any write flushes it first; otherwise the Events stop concatenating to
+  the bytes on stdout.
+* "Stdout" means descriptor 1 (see the next note), on every path: the Kernel
+  wrappers, `write`, `syswrite`, `write_nonblock`. Tests must therefore capture
+  at descriptor 1 (`STDOUT.reopen(pipe)`), never by assigning `$stdout`.
+* A write and its Event happen under the receiving IO's Monitor, and no user
+  code runs while it is held: conversions happen before it is taken, and a
+  `$stdout` whose `write`/`puts` is the program's own Ruby code (a custom
+  object, an IO subclass) is called outside it with the original arguments;
+  StdoutWrites then records the writes it makes. Otherwise a `write` that
+  waits for another thread's `puts` deadlocks. In a signal handler the Monitor cannot be taken
+  (ThreadError "can't be called from trap context") and the write goes ahead
+  without it.
+* `puts []` writes nothing (Ruby 3.1-3.3); only `puts` with no arguments
+  writes an empty line.
+
+* Standard-output capture (`kernel_patches.rb`, one identical copy in each gem;
+  keep them identical) decides "is this stdout?" by FILE DESCRIPTOR 1 at write
+  time (`KernelPatches.stdout_receiver?`), never by the `$stdout` global. After
+  `$stdout = File.open(...)`/`StringIO.new` Kernel and `$stdout` writes record
+  nothing, `STDOUT.write` still records, and `STDOUT.reopen(file)` stays stdout
+  (reopen keeps the descriptor). `test/test_stdout_receiver_identity.rb` checks
+  this for both recorders, including a second session in one process.
+* The pure recorder's library API (`PureRubyRecorder.new(dir).start`) applies
+  none of the CLI's ignore patterns (`lib/ruby`, `gems/`, ...): a `require`
+  made inside such a session traces all of RubyGems and is very slow.

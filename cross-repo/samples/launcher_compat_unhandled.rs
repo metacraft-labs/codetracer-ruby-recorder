@@ -9,9 +9,9 @@
 // `ct: no component handles 'record' for '.rs'` and a non-zero exit, rather
 // than silently succeeding or falling through to some other component.
 //
-// It is an unhandled EXTENSION on purpose (design §5.3 step 8).  A dot-less
-// argument would exercise a different, already-known routing gap that milestone
-// LRC-4 records as a blocker on the native edge, not the "extension the desktop
+// It is an unhandled EXTENSION on purpose.  A dot-less argument would exercise
+// a different, already-known routing gap (a blocker on the native recorder's
+// edge), not the "extension the desktop
 // component does not declare" case this scenario is about.
 //
 // Nothing compiles or runs this file; keep it syntactically plausible but

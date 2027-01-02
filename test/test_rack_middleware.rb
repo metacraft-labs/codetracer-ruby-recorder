@@ -11,11 +11,11 @@
 # through unchanged, its exceptions are re-raised, and the request/response
 # cycle costs the application nothing.
 #
-# ## What changed in RS-M12
+# ## What changed when the sidecar writer was removed
 #
 # This file used to assert all of the above indirectly, by pointing
 # `CODETRACER_SPAN_MANIFEST` at a temporary file and reading the JSONL rows the
-# middleware appended to it.  RS-M12 removed that writer (see
+# middleware appended to it.  That writer has been removed (see
 # `span_recorder.rb`'s "No sidecar" section), so the rows no longer exist.
 #
 # The span CONTENT those rows carried — method, url, status, duration, route,
@@ -35,10 +35,10 @@ require_relative '../gems/codetracer-rack/lib/codetracer-rack'
 
 class TestRackMiddleware < Minitest::Test
   def setup
-    # Deliberately switched ON.  Before RS-M12 this made the middleware append
-    # a JSONL row per request; now nothing may appear at this path, and
-    # asserting that with the variable UNSET would only have tested the
-    # default rather than the removal.
+    # Deliberately switched ON.  Before the sidecar writer was removed, this
+    # made the middleware append a JSONL row per request; now nothing may
+    # appear at this path, and asserting that with the variable UNSET would
+    # only have tested the default rather than the removal.
     @manifest_path = File.join(Dir.tmpdir, "codetracer_test_spans_#{$PROCESS_ID}.jsonl")
     @saved_manifest = ENV['CODETRACER_SPAN_MANIFEST']
     ENV['CODETRACER_SPAN_MANIFEST'] = @manifest_path
@@ -134,7 +134,7 @@ class TestRackMiddleware < Minitest::Test
   end
 
   def test_the_recorder_no_longer_accepts_a_manifest_path
-    # RS-M12 removed the option as well as the writer, so a caller that still
+    # The option was removed as well as the writer, so a caller that still
     # passes it gets a loud ArgumentError instead of a silently ignored kwarg.
     assert_raises(ArgumentError) do
       CodeTracer::Rack::RequestSpanRecorder.new(manifest_path: @manifest_path)

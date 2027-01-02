@@ -12,6 +12,8 @@ AllCops:
   Exclude:
     - 'vendor/**/*'
     - 'gems/*/vendor/**/*'
+    # Scratch programs the tests write (gitignored); not repository code.
+    - 'test/tmp/**/*'
 
 # Disable all Metrics cops — method/class size limits are too aggressive
 # for recorder internals that necessarily have large switch statements.

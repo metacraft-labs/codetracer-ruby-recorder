@@ -1,4 +1,4 @@
-# Web demo apps and the recorded-session harness (RS-M6)
+# Web demo apps and the recorded-session harness (request spans)
 
 Everything here exists so that HTTP request spans can be produced by a REAL
 server: `test/test_request_spans.rb`, `just demo-request-panel-ruby` and

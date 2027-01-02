@@ -113,9 +113,15 @@ if (Test-Path $nimExe) {
 } else {
     if ($arch -ne "x64") { throw "Nim provisioning in this script only supports x64." }
     Write-Host "Installing Nim $nimVersion..."
-    $nimUrl = "https://nim-lang.org/download/nim-${nimVersion}_x64.zip"
+    $nimUrl = "$($toolchain["NIM_WIN_DOWNLOAD_BASE_URL"])/nim-${nimVersion}_x64.zip"
     $nimZip = Join-Path $env:TEMP "nim-$nimVersion.zip"
     Invoke-WebRequest -Uri $nimUrl -OutFile $nimZip
+    $hash = (Get-FileHash -Path $nimZip -Algorithm SHA256).Hash
+    $expected = $toolchain["NIM_WIN_X64_SHA256"]
+    if ($hash -ne $expected) {
+        Remove-Item $nimZip
+        throw "Nim SHA256 mismatch: got $hash, expected $expected"
+    }
     $nimParent = Split-Path -Parent $nimDir
     New-Item -ItemType Directory -Force -Path $nimParent | Out-Null
     Expand-Archive -Path $nimZip -DestinationPath $nimParent -Force

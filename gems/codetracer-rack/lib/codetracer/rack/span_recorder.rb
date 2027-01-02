@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# RS-M6 — the request-span lifecycle behind CodeTracer::Rack::Middleware.
+# The request-span lifecycle behind CodeTracer::Rack::Middleware.
 #
 # ## Where a span begins and ends
 #
@@ -29,19 +29,22 @@
 # Because the recorder writes a single step timeline for the whole process,
 # concurrently served requests genuinely OVERLAP in step space.  Spans say so
 # rather than pretending otherwise: an overlapping span is marked
-# `concurrent_with_siblings` and is not marked `contiguous_on_one_thread`
-# (`Trace-Spans.md` § 2.4), and it carries the thread id the recorder itself
+# `concurrent_with_siblings` and is not marked `contiguous_on_one_thread` (that
+# fact means the interval is an uninterrupted run on a single thread, so the UI
+# can render it as one call tree; an overlapping request has its neighbours'
+# steps inside its range), and it carries the thread id the recorder itself
 # uses, so the coordinate resolves against the recording's own thread events.
 #
-# ## No sidecar (RS-M12)
+# ## No sidecar
 #
-# Until RS-M6 this middleware wrote request metadata to a
-# `codetracer_spans.jsonl` sidecar; RS-M6 moved it into the container's span
-# stream and kept the sidecar writer one release behind an opt-in
-# `CODETRACER_SPAN_MANIFEST`.  RS-M12 removed that writer: nothing here opens
-# a file, and the environment variable is no longer read.  A sidecar row is
-# not seekable — it names no coordinate in any recording — which is exactly
-# what the span stream fixed, so there was nothing left for it to carry.
+# This middleware originally wrote request metadata to a
+# `codetracer_spans.jsonl` sidecar.  It then moved the metadata into the
+# container's span stream and kept the sidecar writer one release behind an
+# opt-in `CODETRACER_SPAN_MANIFEST`.  A later change removed that writer:
+# nothing here opens a file, and the environment variable is no longer read.  A
+# sidecar row is not seekable — it names no coordinate in any recording — which
+# is exactly what the span stream fixed, so there was nothing left for it to
+# carry.
 # Sessions recorded before the change are still readable through CodeTracer's
 # db-backend shim (`src/db-backend/src/request_spans.rs`).
 

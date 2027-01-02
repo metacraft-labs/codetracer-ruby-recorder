@@ -6,7 +6,7 @@
 # never sees the recorder object, so both need a process-wide seam that is a
 # no-op when nothing is being recorded.
 #
-#   * **Spans** (RS-M6) — bounded, labeled intervals of execution, written by
+#   * **Spans** — bounded, labeled intervals of execution, written by
 #     `CodeTracer::Rack::Middleware` in a different gem.
 #   * **Correlation markers** — boundary crossings declared by the traced
 #     program itself; see the section further down.
@@ -14,11 +14,10 @@
 # ## Spans
 #
 # A *span* is a bounded, labeled interval of execution — an HTTP request, a
-# process, a test.  Since RS-M1 the trace container carries them in its own
-# `spans.dat` / `spans.idx` stream (spec:
-# `codetracer-specs/Trace-Files/CTFS-Request-Span-Streams.md`), and since this
-# milestone `CodeTracer::Rack::Middleware` writes there instead of appending to
-# a `codetracer_spans.jsonl` sidecar.
+# process, a test.  The trace container carries them in its own
+# `spans.dat` / `spans.idx` stream, and `CodeTracer::Rack::Middleware` writes
+# there instead of appending to a `codetracer_spans.jsonl` sidecar (as it once
+# did).
 #
 # The difference that matters is *binding*: a sidecar span was a row of HTTP
 # metadata with no way back into the recording, while a span record names a
@@ -53,8 +52,8 @@ require 'fileutils'
 
 module CodeTracer
   module Native
-    # Wire values of a span record's `status` byte
-    # (`CTFS-Request-Span-Streams.md` §"Record Model").
+    # Wire values of a span record's `status` byte, as the trace format's
+    # span record defines them.
     SPAN_STATUS_UNKNOWN = 0
     SPAN_STATUS_OK = 1
     SPAN_STATUS_ERROR = 2
@@ -195,8 +194,7 @@ module CodeTracer
       # recording cover span X?" through the container's `corrmark.ns` index
       # instead of decoding the event stream.
       #
-      # Public spellings per
-      # `codetracer-specs/GUI/Debugging-Features/Correlation-Markers.md` §2.4:
+      # The public spellings, shared by every recorder's programmatic API:
       #
       #   CodeTracer::Native.mark_correlation_send('order-processing',
       #                                            key: msg.id, show: msg.body,
@@ -218,8 +216,7 @@ module CodeTracer
       #    the middleware's own strings.)
       # 2. **It does not cache boundary-label ids.**  Interning lives in the
       #    shared writer library on purpose: a per-recorder label cache is
-      #    exactly the drift the shared API exists to prevent
-      #    (`CTFS-Correlation-Marker-Contract.md` §11a.4).  A caller with a hot
+      #    exactly the drift the shared API exists to prevent.  A caller with a hot
       #    boundary hoists {ensure_marker_id} itself and passes `marker_id:`.
       # 3. **It does not build the payload.**  Field names, the `corrmark.ns`
       #    index and the send/recv defaulting are the library's, so ~20
@@ -361,6 +358,14 @@ module CodeTracer
         found ? found[1] : default
       end
 
+      # The path `load_extension!` `require`s the compiled extension from:
+      # `codetracer_ruby_recorder.<DLEXT>` in the gem's Cargo release
+      # directory.  Exposed so a load failure can name the file it concerns.
+      def extension_path
+        ext_dir = File.expand_path('../../ext/native_tracer/target/release', __dir__)
+        File.join(ext_dir, "codetracer_ruby_recorder.#{RbConfig::CONFIG['DLEXT']}")
+      end
+
       # Load the compiled extension into this process, idempotently.
       #
       # Shared by {CodeTracer::RubyRecorder} (which then constructs a recorder)
@@ -372,12 +377,15 @@ module CodeTracer
       # `require` wants `codetracer_ruby_recorder.<ext>`, so the freshly built
       # artifact is linked (or copied, on filesystems without symlinks) under
       # the name `require` expects.
+      #
+      # Raises `LoadError` when the extension is missing or cannot be loaded
+      # (corrupt, or built for another Ruby); {extension_path} names the file
+      # it tried.
       def load_extension!
         return true if defined?(::CodeTracerNativeRecorder)
 
-        ext_dir = File.expand_path('../../ext/native_tracer/target/release', __dir__)
-        dlext = RbConfig::CONFIG['DLEXT']
-        target_path = File.join(ext_dir, "codetracer_ruby_recorder.#{dlext}")
+        target_path = extension_path
+        ext_dir = File.dirname(target_path)
         alt_path = %w[so bundle dylib dll]
                    .map { |ext| File.join(ext_dir, "libcodetracer_ruby_recorder.#{ext}") }
                    .find { |path| File.exist?(path) }

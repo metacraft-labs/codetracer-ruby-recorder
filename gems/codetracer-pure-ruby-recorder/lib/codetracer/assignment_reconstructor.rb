@@ -3,7 +3,7 @@
 # See LICENSE file in the project root for full license information.
 
 # ---------------------------------------------------------------------------
-# M16a: Ruby Assignment-event reconstructor.
+# Ruby Assignment-event reconstructor.
 #
 # Ruby's MRI TracePoint API does not expose a global `:local_variable_set`
 # event — that event variant is only fired with `target_thread` /
@@ -24,11 +24,18 @@
 #      `Assignment` events in the same order the values were observed.
 #
 # The classifier is intentionally narrow — it only recognises shapes
-# the M16a milestone tests exercise (`b = a`, `a = 10`, parameter
+# the assignment-event tests exercise (`b = a`, `a = 10`, parameter
 # binding) plus a small set of common idioms (`result = foo()`,
-# `x = arr[0]`, `x = obj.field`).  Unknown RHS shapes default to
-# `RValue::Compound([])`, which the db-backend treats as the lowest
-# confidence Path A hop.
+# `x = arr[0]`, `x = obj.field`).  An RHS of any other shape is an
+# `RValue::Compound` of the locals whose names appear in it, and a
+# store its line does not classify at all is `RValue::Compound([])`,
+# which the db-backend treats as the lowest confidence Path A hop.
+#
+# The classifier reads one source line, the one the frame's previous
+# event fired on, and one line can be ambiguous: `x = y,` followed by
+# `z` is the Array `[y, z]`, while the same text as the first item of
+# a multi-line `[` list or `yield(` argument list is a copy of `y`.
+# Both are classified as a Compound (see `classify_rhs`).
 # ---------------------------------------------------------------------------
 
 module CodeTracer
@@ -56,13 +63,14 @@ module CodeTracer
       # callback fires many times per file and re-reading would be
       # expensive.
       @source_cache = {}
-      # The last call key the recorder observed (incremented every
-      # time the recorder emits a CallRecord).  Used to stamp
+      # The key of the last call the recorder reported through
+      # `note_call`, or -1 before the first.  Used to stamp
       # `RValue::FunctionReturn { call_key }` onto the assignment.
       @last_call_key = -1
     end
 
-    # Called by the recorder every time a CallRecord is emitted so
+    # Called by the recorder with the key of every call it records while
+    # tracing (not the `<top-level>` call, which it records before), so
     # `RValue::FunctionReturn` can reference it.
     def note_call(call_key)
       @last_call_key = call_key
@@ -71,8 +79,8 @@ module CodeTracer
     # Snapshot the current frame's locals + register the
     # (path, line) we were on.  Returns the diff so the caller can
     # emit BindVariable / Assignment events in the right order
-    # (Step -> BindVariable -> Assignment, matching the M14
-    # vocabulary).
+    # (Step -> BindVariable -> Assignment, matching the trace
+    # format's event vocabulary).
     #
     # `binding_obj` is the frame's binding.  `path` / `line` are the
     # *current* path/line (the on_line callback fires *before* the
@@ -147,7 +155,7 @@ module CodeTracer
     end
 
     # Emit one BindVariable + one Assignment for every formal
-    # parameter at function-entry time (the M16a verification test
+    # parameter at function-entry time (the assignment-event test
     # `test_ruby_recorder_emits_block_arg_assignment` requires this for
     # block parameters specifically).  Returns the same shape as
     # `on_line` so the caller can drive a single emit loop.
@@ -253,7 +261,7 @@ module CodeTracer
 
     # Default RValue for a name when the source-line classifier had
     # no opinion.  We surface `RValue::Compound([])` because the
-    # M14 reader-side compatibility rule treats unknown variants as
+    # trace format's reader-side compatibility rule treats unknown variants as
     # the same shape, so this is the most honest "I don't know"
     # value.
     def default_rvalue_for(_name, _current_locals)
@@ -266,8 +274,8 @@ module CodeTracer
     #
     # The classifier is regex-based and intentionally narrow — Ruby
     # has no public bytecode introspection so we can't replicate the
-    # Python M15 dis.get_instructions approach.  The patterns we
-    # recognise cover the M16a verification tests:
+    # Python recorder's dis.get_instructions approach.  The patterns we
+    # recognise cover the assignment-event tests:
     #
     #   * `name = literal` -> RValue::Literal
     #   * `name = identifier` -> RValue::Simple
@@ -303,10 +311,21 @@ module CodeTracer
     end
 
     def classify_rhs(rhs, current_locals)
-      # Strip a trailing comma (`a, b = pair` -> we see `a =` from
-      # the regex above, but `b =` isn't a thing in Ruby's grammar
-      # so this branch is mostly defensive).
-      rhs = rhs.sub(/,\s*\z/, '')
+      # A trailing comma is kept, not stripped: the value continues on
+      # the next line, so `x = y,` / `z` is the implicit Array
+      # `x = [y, z]`
+      # (https://docs.ruby-lang.org/en/3.4/syntax/assignment_rdoc.html#label-Implicit+Array+Assignment),
+      # not a copy of `y`.  With the comma in place none of the
+      # single-value shapes below matches, and the value falls through
+      # to a Compound of the locals whose names appear on this line.
+      # The same text can also be an assignment nested in a multi-line
+      # list: the first element of `a = [` / `c = y,` / `]`, or the
+      # first argument of `yield(` / `c = y,` / `)`.  Ruby (3.3 and 3.4)
+      # fires such a statement's line event at `c = y,`, the line of
+      # its first instruction, so that line is the one classified, and
+      # there `c` is a copy of `y`.  One line cannot tell the two
+      # apart, and a Compound covers both, whatever the first element's
+      # shape.
 
       # Literal: integers, floats, strings, symbols, true/false/nil.
       if rhs.match?(/\A-?\d+(\.\d+)?\z/) ||
@@ -343,10 +362,13 @@ module CodeTracer
         end
       end
 
-      # FunctionReturn: `foo(...)` or `obj.method(...)`.  The
-      # `last_call_key` we stamp may be stale (the CALL we attribute
-      # may not be the one we want) but the M16a tests only check
-      # the *variant*, not the specific key.
+      # FunctionReturn: `foo(...)` or `obj.method(...)`.  The key is
+      # that of the last call recorded, on any thread, before the store
+      # was observed, or -1 when no method call has been recorded yet.
+      # That is not always the producing call: for example, when the
+      # producing call made recorded calls of its own it names the last
+      # of those, and when the producing call is not recorded (a block,
+      # a C method) it names an earlier call.
       if rhs.match?(/[A-Za-z_][A-Za-z0-9_]*\s*\(.*\)\s*\z/)
         return RValueShape.function_return(@last_call_key)
       end

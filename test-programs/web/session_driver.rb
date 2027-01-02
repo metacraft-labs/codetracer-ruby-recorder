@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Drive a recorded web session (RS-M6) — shared by the tests and the demo.
+# Drive a recorded web session (request spans) — shared by the tests and the demo.
 #
 # Everything here is real: a real server subprocess started by `serve.rb` with
 # the recorder active, real HTTP over loopback, a real `.ct` container decoded
@@ -85,7 +85,7 @@ module CodeTracerDemo
     def start
       FileUtils.mkdir_p(@trace_dir)
 
-      # RS-M12 removed the sidecar writer, so `CODETRACER_SPAN_MANIFEST` is
+      # The sidecar writer has been removed, so `CODETRACER_SPAN_MANIFEST` is
       # deliberately NOT stripped here: whatever the surrounding shell sets,
       # the recorded server must produce no sidecar.  `codetracer`'s
       # `no_recorder_writes_sidecar_manifests` sets it on purpose and asserts

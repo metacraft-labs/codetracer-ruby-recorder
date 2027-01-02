@@ -9,11 +9,11 @@
 # invisible: every response reaches the client byte for byte as the wrapped
 # app produced it.
 #
-# ## What changed in RS-M12
+# ## What changed when the sidecar writer was removed
 #
 # This test used to point `CODETRACER_SPAN_MANIFEST` at a temporary file and
-# assert the JSONL rows the middleware appended to it.  RS-M12 removed that
-# writer (see `gems/codetracer-rack/lib/codetracer/rack/span_recorder.rb`).
+# assert the JSONL rows the middleware appended to it.  That writer has been
+# removed (see `gems/codetracer-rack/lib/codetracer/rack/span_recorder.rb`).
 #
 # The span content those rows carried is asserted by `test_request_spans.rb`
 # against a REAL recorded container, over real HTTP, against a real Sinatra
@@ -151,7 +151,7 @@ end
 
 class TestRackIntegration < Minitest::Test
   def setup
-    # Deliberately switched ON: RS-M12 removed the writer, so this asserts the
+    # Deliberately switched ON: the writer has been removed, so this asserts the
     # removal rather than today's default.
     @manifest_path = File.join(Dir.tmpdir, "codetracer_rack_integration_#{$PROCESS_ID}.jsonl")
     @saved_manifest = ENV['CODETRACER_SPAN_MANIFEST']
@@ -237,15 +237,15 @@ class TestRackIntegration < Minitest::Test
     assert_equal '200', res5.code
     assert_equal 'ok', res5.body
 
-    # RS-M12: the opt-in that used to switch the sidecar writer back on is
+    # The opt-in that used to switch the sidecar writer back on is
     # SET for this test (see `setup`).  Nothing may appear at that path, nor
-    # at the pre-RS-M6 default — asserted after five real requests over a real
+    # at the old default sidecar path — asserted after five real requests over a real
     # socket, which is the only configuration in which a stray write would
     # have happened.
     refute File.exist?(@manifest_path),
            'CODETRACER_SPAN_MANIFEST must no longer produce a JSONL sidecar'
     refute File.exist?(File.join(Dir.tmpdir, 'codetracer_spans.jsonl')),
-           'no sidecar may be written to the pre-RS-M6 default path'
+           'no sidecar may be written to the old default sidecar path'
   end
 
   private

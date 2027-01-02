@@ -448,6 +448,27 @@ class TraceTest < Minitest::Test
     trace.select { |ev| ev.key?('Function') }.map { |ev| ev['Function']['name'] }
   end
 
+  # Each step as [path_name, line, frame], where `frame` names the function
+  # whose call the step belongs to. A Call event opens a frame (its
+  # `function_id` indexes the Function events) and a Return event closes the
+  # innermost one, so a call missing from the trace shows up as its body's
+  # steps landing in the caller's frame.
+  def extract_step_frames(trace)
+    functions = extract_function_names(trace)
+    steps = extract_steps(trace)
+    open_frames = []
+    trace.each_with_object([]) do |ev, frames|
+      if ev.key?('Call')
+        open_frames.push(functions.fetch(ev['Call']['function_id']))
+      elsif ev.key?('Return')
+        open_frames.pop
+      elsif ev.key?('Step')
+        path, line = steps.fetch(frames.size)
+        frames << [path, line, open_frames.last]
+      end
+    end
+  end
+
   # Extract return values.
   def extract_returns(trace)
     trace.select { |ev| ev.key?('Return') }.map { |ev| strip_type_ids(ev['Return']['return_value']) }
@@ -649,8 +670,7 @@ class TraceTest < Minitest::Test
   # the skip list.  When the bug is fixed, remove the entry — the strict
   # assertion will start running again automatically.
   #
-  # Per `metacraft-specs/policies/recorder-test-requirements.md` §1
-  # ("No silent skips"), every skip MUST emit a SKIP: line via Minitest's
+  # No silent skips: every skip MUST emit a SKIP: line via Minitest's
   # `skip` so CI surfaces the deferral.
   NATIVE_SEMANTIC_SKIP = {}.freeze
 
@@ -873,6 +893,43 @@ class TraceTest < Minitest::Test
     end
   end
 
+  # A program's own method may share its name with the recorder's API:
+  # `CodeTracer::RubyRecorder#start`, `#stop`, `#record_event` and
+  # `#flush_trace`, `CodeTracerNativeRecorder#enable_tracing` and
+  # `#disable_tracing`. It is still one of the program's calls. The recorder
+  # recognises its own frames by their receiver and source path, not by the
+  # method's name; the native recorder once dropped the call and return of
+  # every method with one of those names, so `Engine#start` never reached the
+  # call stream and the lines of its body were recorded in the caller's frame.
+  #
+  # The oracle filters by path only, so it records these calls. The program's
+  # `Engine` receiver is recorded with its address (`#<Engine:0x...>`,
+  # different in every run), which `assert_trace_semantic_match` would compare
+  # too, so this compares the frame of every step instead: the native
+  # recording must place each step where the oracle does.
+  def test_native_records_user_methods_named_like_the_recorder_api
+    base = 'recorder_api_method_names'
+    pure_trace, pure_out = run_trace('gems/codetracer-pure-ruby-recorder/bin/codetracer-pure-ruby-recorder',
+                                     "#{base}.rb")
+    native_trace, native_out = run_trace('gems/codetracer-ruby-recorder/bin/codetracer-ruby-recorder', "#{base}.rb")
+    refute_nil native_trace, 'native recorder produced no trace output'
+
+    # Both runs reached the program's last line.
+    assert_equal "running\ntrue\nevent tick\n2\nfalse\nstopped\n", pure_out
+    assert_equal pure_out, native_out
+
+    oracle = extract_step_frames(pure_trace)
+    native = extract_step_frames(native_trace)
+    lines_in = ->(frames, function) { frames.filter_map { |_path, line, frame| line if frame == function } }
+    %w[start enable_tracing record_event flush_trace disable_tracing stop].each do |name|
+      function = "Engine##{name}"
+      refute_empty lines_in.call(oracle, function), "the oracle recorded no step in #{function}; revisit this test"
+      assert_equal lines_in.call(oracle, function), lines_in.call(native, function),
+                   "the native recording does not put the body of #{function} in its own frame"
+    end
+    assert_equal oracle, native, 'the native recording puts steps in other frames than the oracle'
+  end
+
   # A gem's specification is Ruby that RubyGems evaluates when it activates the
   # gem, and it sits in `<gem home>/specifications/` — beside `gems/`, not
   # inside it. With a per-user gem home (`~/.local/share/gem/ruby/<ver>/`) no
@@ -952,9 +1009,9 @@ class TraceTest < Minitest::Test
 
   # ---------------------------------------------------------------------------
   # CTFS-only convention tests (mirror the python / cairo precedent).
-  # See `codetracer-specs/Recorder-CLI-Conventions.md` §4 (CTFS-only) and
-  # §5 (env vars), and `AUDIT-CTFS-2026-05.md` for the recorder-side
-  # follow-up record.
+  # The recorder CLI convention every CodeTracer recorder shares: output is
+  # CTFS only (no `--format`, `ct print` converts), and the env-var fallbacks
+  # are CODETRACER_RUBY_RECORDER_OUT_DIR / _DISABLED.
   # ---------------------------------------------------------------------------
 
   NATIVE_RECORDER_BIN = 'gems/codetracer-ruby-recorder/bin/codetracer-ruby-recorder'
@@ -967,7 +1024,7 @@ class TraceTest < Minitest::Test
   # evm (Raw byte), js (String / Raw) and python (String / None)
   # precedents — record a real program, then convert the produced CTFS
   # bundle through `ct print` and assert on the decoded representation.
-  # See `Recorder-CLI-Conventions.md` §4 — CTFS-only output, with
+  # Recorders write CTFS-only output, with
   # `ct print` as the canonical conversion tool.
   #
   # Why exact-value assertions matter: the previous `--json` layer only
@@ -1305,7 +1362,7 @@ class TraceTest < Minitest::Test
   end
 
   # `--out-dir` may be omitted when CODETRACER_RUBY_RECORDER_OUT_DIR is set.
-  # Verifies convention §5 for both recorders.
+  # Verifies the env-var fallback for both recorders.
   def test_env_out_dir_used_when_flag_omitted
     [PURE_RECORDER_BIN, NATIVE_RECORDER_BIN].each do |bin|
       next if bin == NATIVE_RECORDER_BIN && !native_extension_built?
@@ -1331,7 +1388,7 @@ class TraceTest < Minitest::Test
 
   # CODETRACER_RUBY_RECORDER_DISABLED=1 short-circuits recording: the
   # target script still runs (so its stdout is preserved) but no
-  # artefact is written.  Convention §5.
+  # artefact is written.
   def test_env_disabled_skips_recording
     [PURE_RECORDER_BIN, NATIVE_RECORDER_BIN].each do |bin|
       next if bin == NATIVE_RECORDER_BIN && !native_extension_built?
@@ -1401,7 +1458,7 @@ class TraceTest < Minitest::Test
   end
 
   # `--format` and `-f` must be rejected with a non-zero exit (no silent
-  # acceptance).  Convention §4.
+  # acceptance): the recorders write CTFS only.
   def test_format_flag_rejected
     [PURE_RECORDER_BIN, NATIVE_RECORDER_BIN].each do |bin|
       next if bin == NATIVE_RECORDER_BIN && !native_extension_built?
@@ -1426,7 +1483,7 @@ class TraceTest < Minitest::Test
   end
 
   # `--help` for both recorders must NOT mention `--format` or
-  # `CODETRACER_FORMAT`.  Convention §§4-5.
+  # `CODETRACER_FORMAT`: there is no format selector.
   def test_no_format_flag_in_help
     [PURE_RECORDER_BIN, NATIVE_RECORDER_BIN].each do |bin|
       Dir.chdir(File.expand_path('..', __dir__)) do
@@ -1439,7 +1496,7 @@ class TraceTest < Minitest::Test
   end
 
   # `--help` for both recorders must mention `ct print` (the canonical
-  # conversion tool, convention §4).
+  # conversion tool for CTFS traces).
   def test_help_mentions_ct_print
     [PURE_RECORDER_BIN, NATIVE_RECORDER_BIN].each do |bin|
       Dir.chdir(File.expand_path('..', __dir__)) do

@@ -1,0 +1,221 @@
+# frozen_string_literal: true
+
+# The pure recorder's command line, as its `--help` and README describe it and
+# as the recorder CLI convention every CodeTracer recorder shares has it:
+#
+# * `CODETRACER_RUBY_RECORDER_DISABLED` set to `1` or `true` (any case, any
+#   surrounding whitespace -- the native recorder parses it the same way)
+#   skips recording while the program still runs with its arguments;
+# * the output directory is `--out-dir`, else
+#   `$CODETRACER_RUBY_RECORDER_OUT_DIR`, else the directory the recorder was
+#   started in;
+# * `--format` / `-f` in every spelling is refused with an explanation, and a
+#   missing program is a usage error;
+# * `trace_metadata.json` names the program, its arguments and the working
+#   directory, and `trace_paths.json` lists the recorded paths.
+#
+# Every case runs the real recorder CLI on a real Ruby program in a
+# subprocess and reads back the files it writes. Nothing is mocked.
+
+require 'minitest/autorun'
+require 'fileutils'
+require 'json'
+require 'rbconfig'
+require 'tmpdir'
+require_relative 'utf8_io'
+
+class PureRecorderCliTest < Minitest::Test
+  ROOT = File.expand_path('..', __dir__)
+  RECORDER = File.join(ROOT, 'gems', 'codetracer-pure-ruby-recorder', 'bin', 'codetracer-pure-ruby-recorder')
+
+  # The recorder's own environment variables, unset so a value exported by
+  # whoever runs the suite cannot change a case's outcome.
+  CLEAN_ENV = {
+    'CODETRACER_RUBY_RECORDER_OUT_DIR' => nil,
+    'CODETRACER_RUBY_RECORDER_DISABLED' => nil,
+    'CODETRACER_RUBY_RECORDER_DEBUG' => nil
+  }.freeze
+
+  def setup
+    @root = Dir.mktmpdir('ct-pure-cli-')
+  end
+
+  def teardown
+    FileUtils.rm_rf(@root)
+  end
+
+  def write_program(name, source)
+    path = File.join(@root, name)
+    File.write(path, source)
+    path
+  end
+
+  # Run the recorder CLI with +args+ from +chdir+ (default: the scratch
+  # directory) and return [stdout, stderr, status].
+  def record(*args, env: {}, chdir: @root)
+    Utf8IO.capture3(CLEAN_ENV.merge(env), RbConfig.ruby, RECORDER, *args, chdir: chdir)
+  end
+
+  def trace_in(dir)
+    JSON.parse(Utf8IO.read(File.join(dir, 'trace.json')))
+  end
+
+  def written_output(trace)
+    trace.filter_map { |event| event.dig('Event', 'content') if event.dig('Event', 'kind')&.zero? }
+  end
+
+  def test_disabled_accepts_one_or_true_in_any_case_with_surrounding_whitespace
+    program = write_program('hello.rb', "puts 'hello'\n")
+    ['1', 'true', 'TRUE', 'True', ' 1 ', "true\n"].each_with_index do |value, index|
+      out_dir = File.join(@root, "disabled-#{index}")
+      stdout, stderr, status = record('--out-dir', out_dir, program,
+                                      env: { 'CODETRACER_RUBY_RECORDER_DISABLED' => value })
+      assert status.success?, "DISABLED=#{value.inspect}: #{stderr}"
+      assert_equal "hello\n", stdout, "DISABLED=#{value.inspect}: the program still runs"
+      refute File.exist?(File.join(out_dir, 'trace.json')), "DISABLED=#{value.inspect} must skip recording"
+    end
+  end
+
+  def test_other_disabled_values_still_record
+    program = write_program('hello.rb', "puts 'hello'\n")
+    ['0', 'false', 'yes', ''].each_with_index do |value, index|
+      out_dir = File.join(@root, "enabled-#{index}")
+      stdout, stderr, status = record('--out-dir', out_dir, program,
+                                      env: { 'CODETRACER_RUBY_RECORDER_DISABLED' => value })
+      assert status.success?, "DISABLED=#{value.inspect}: #{stderr}"
+      assert_equal "hello\n", stdout
+      assert_equal ["hello\n"], written_output(trace_in(out_dir)), "DISABLED=#{value.inspect} must record"
+    end
+  end
+
+  # "The target program still runs (so callers get the same stdout / exit
+  # behaviour)": that includes the arguments it is given.
+  def test_disabled_mode_passes_the_program_its_arguments
+    program = write_program('args.rb', "puts ARGV.inspect\n")
+    plain_out, _plain_err, plain_status = Utf8IO.capture3(RbConfig.ruby, program, 'a', 'b c')
+    assert plain_status.success?
+
+    stdout, stderr, status = record('--out-dir', File.join(@root, 'out'), program, 'a', 'b c',
+                                    env: { 'CODETRACER_RUBY_RECORDER_DISABLED' => '1' })
+    assert status.success?, stderr
+    assert_equal plain_out, stdout
+    assert_equal %(["a", "b c"]\n), stdout
+  end
+
+  def test_out_dir_flag_overrides_the_environment_variable
+    program = write_program('hello.rb', "puts 'hello'\n")
+    flag_dir = File.join(@root, 'from-flag')
+    env_dir = File.join(@root, 'from-env')
+
+    _stdout, stderr, status = record('--out-dir', flag_dir, program,
+                                     env: { 'CODETRACER_RUBY_RECORDER_OUT_DIR' => env_dir })
+    assert status.success?, stderr
+    assert File.exist?(File.join(flag_dir, 'trace.json')), '--out-dir must win over the environment variable'
+    refute File.exist?(File.join(env_dir, 'trace.json')), 'nothing is written to the environment directory'
+  end
+
+  # With neither `--out-dir` nor the variable the trace goes to the directory
+  # the recorder was started in, even when the program changes directory
+  # while it runs.
+  def test_default_out_dir_is_the_launch_directory_even_if_the_program_changes_directory
+    elsewhere = File.join(@root, 'elsewhere')
+    FileUtils.mkdir_p(elsewhere)
+    program = write_program('chdir.rb', "Dir.chdir(#{elsewhere.inspect})\nputs Dir.pwd\n")
+
+    stdout, stderr, status = record(program)
+    assert status.success?, stderr
+    assert_equal File.realpath(elsewhere), File.realpath(stdout.chomp), 'control: the program did change directory'
+    assert File.exist?(File.join(@root, 'trace.json')), 'the trace belongs in the launch directory'
+    refute File.exist?(File.join(elsewhere, 'trace.json')), "the program's new working directory is not the default"
+  end
+
+  # Every spelling of the format selector is refused with the explanation,
+  # not with OptionParser's generic "invalid option".
+  def test_every_format_flag_spelling_is_refused_with_an_explanation
+    program = write_program('hello.rb', "puts 'hello'\n")
+    [['--format', 'json'], ['--format=json'], ['-f', 'binary'], ['-f=binary']].each do |flag|
+      out_dir = File.join(@root, 'format')
+      stdout, stderr, status = record('--out-dir', out_dir, *flag, program)
+      refute status.success?, "#{flag.inspect} must be refused"
+      assert_includes stderr, 'the --format / -f flag is not accepted', "#{flag.inspect}: #{stderr}"
+      assert_includes stderr, 'ct print', "#{flag.inspect}: the refusal names the conversion tool"
+      assert_equal '', stdout, "#{flag.inspect}: the program must not run"
+      refute File.exist?(File.join(out_dir, 'trace.json'))
+    end
+  end
+
+  def test_missing_program_is_a_usage_error
+    [[], ['--out-dir', File.join(@root, 'out')]].each do |args|
+      stdout, stderr, status = record(*args)
+      refute status.success?, "#{args.inspect}: a missing program must not succeed"
+      assert_match(/\Ausage: codetracer-pure-ruby-recorder /, stderr, "#{args.inspect}: usage goes to stderr")
+      assert_equal '', stdout
+    end
+  end
+
+  def test_metadata_names_the_program_its_arguments_and_the_working_directory
+    write_program('args.rb', "puts ARGV.join(',')\n")
+    out_dir = File.join(@root, 'out')
+
+    stdout, stderr, status = record('--out-dir', out_dir, 'args.rb', '1', 'two', '3 4')
+    assert status.success?, stderr
+    assert_equal "1,two,3 4\n", stdout
+
+    metadata = JSON.parse(Utf8IO.read(File.join(out_dir, 'trace_metadata.json')))
+    assert_equal 'args.rb', metadata.fetch('program')
+    assert_equal ['1', 'two', '3 4'], metadata.fetch('args')
+    assert_equal File.realpath(@root), File.realpath(metadata.fetch('workdir'))
+  end
+
+  # The metadata records the arguments the program was started with, not
+  # what is left of ARGV after the program consumed it.
+  def test_metadata_arguments_survive_a_program_that_consumes_argv
+    program = write_program('consume.rb', "first = ARGV.shift\nARGV.clear\nputs first\n")
+    out_dir = File.join(@root, 'out')
+
+    stdout, stderr, status = record('--out-dir', out_dir, program, 'x', 'y')
+    assert status.success?, stderr
+    assert_equal "x\n", stdout
+    metadata = JSON.parse(Utf8IO.read(File.join(out_dir, 'trace_metadata.json')))
+    assert_equal ['x', 'y'], metadata.fetch('args')
+  end
+
+  # An installed gem is library code, not the program: like the production
+  # recorder, the pure recorder records nothing from a file under a `gems/`
+  # directory, so a call into it adds no steps, paths or functions.
+  def test_code_under_a_gems_directory_is_not_recorded
+    lib_dir = File.join(@root, 'vendor', 'gems', 'demo-1.0', 'lib')
+    FileUtils.mkdir_p(lib_dir)
+    File.write(File.join(lib_dir, 'demo.rb'), "module Demo\n  def self.double(value)\n    value * 2\n  end\nend\n")
+    program = write_program('uses_gem.rb', "require #{File.join(lib_dir, 'demo').inspect}\nputs Demo.double(21)\n")
+    out_dir = File.join(@root, 'out')
+
+    stdout, stderr, status = record('--out-dir', out_dir, program)
+    assert status.success?, stderr
+    assert_equal "42\n", stdout
+
+    trace = trace_in(out_dir)
+    paths = trace.filter_map { |event| event['Path'] }
+    assert_includes paths.map { |path| File.basename(path) }, 'uses_gem.rb', 'control: the program is recorded'
+    refute(paths.any? { |path| path.include?('/gems/') }, "gem code was recorded: #{paths.inspect}")
+    functions = trace.filter_map { |event| event.dig('Function', 'name') }
+    refute(functions.any? { |name| name.include?('double') }, "a gem method was recorded: #{functions.inspect}")
+    assert_equal ["42\n"], written_output(trace)
+  end
+
+  def test_trace_paths_lists_every_recorded_path_in_path_event_order
+    write_program('helper.rb', "def helper(value)\n  value * 2\nend\n")
+    program = write_program('main.rb', "require_relative 'helper'\nputs helper(21)\n")
+    out_dir = File.join(@root, 'out')
+
+    stdout, stderr, status = record('--out-dir', out_dir, program)
+    assert status.success?, stderr
+    assert_equal "42\n", stdout
+
+    path_events = trace_in(out_dir).filter_map { |event| event['Path'] }
+    paths = JSON.parse(Utf8IO.read(File.join(out_dir, 'trace_paths.json')))
+    assert_equal path_events, paths
+    assert_includes paths.map { |path| File.basename(path) }, 'main.rb'
+    assert_includes paths.map { |path| File.basename(path) }, 'helper.rb'
+  end
+end

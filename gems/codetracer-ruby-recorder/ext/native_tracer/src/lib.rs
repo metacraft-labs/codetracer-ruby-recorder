@@ -410,6 +410,19 @@ fn should_ignore_path(path: &str) -> bool {
     PATTERNS.iter().any(|p| path.contains(p))
 }
 
+/// Whether the event belongs to one of the recorder's own frames, judged by
+/// its receiver: a `CodeTracer::RubyRecorder`, whose `start`, `stop`,
+/// `record_event` and `flush_trace` run on the traced program's thread, or a
+/// `CodeTracerNativeRecorder`.
+///
+/// The recorder's frames are recognised by receiver, and by source path in
+/// [`should_ignore_path`], never by method name. A program's own method named
+/// `start`, `stop`, `flush_trace`, `record_event`, `enable_tracing` or
+/// `disable_tracing` (an `Engine#start`, a `Server#stop`) is one of the
+/// program's calls like any other. Filtering those names dropped its call and
+/// return events, so the call was missing from the trace and its body was
+/// recorded in the caller's frame; the pure-Ruby oracle, which filters by
+/// path only, records it.
 unsafe fn should_ignore_receiver(arg: *mut rb_trace_arg_t) -> bool {
     let self_val = rb_tracearg_self(arg);
     if NIL_P(self_val) {
@@ -419,19 +432,8 @@ unsafe fn should_ignore_receiver(arg: *mut rb_trace_arg_t) -> bool {
     class_name == "CodeTracer::RubyRecorder" || class_name == "CodeTracerNativeRecorder"
 }
 
-unsafe fn should_ignore_method(arg: *mut rb_trace_arg_t) -> bool {
-    let mid = rb_tracearg_callee_id(arg);
-    let Some(name) = cstr_to_string(rb_id2name(rb_sym2id(mid))) else {
-        return false;
-    };
-    matches!(
-        name.as_str(),
-        "start" | "stop" | "flush_trace" | "record_event" | "enable_tracing" | "disable_tracing"
-    )
-}
-
 // Legacy tree-based helpers (value_type_id, struct_value, to_value) have been
-// removed — the streaming encoder (M59) encodes Ruby values directly to CBOR
+// removed — the streaming encoder encodes Ruby values directly to CBOR
 // bytes without building intermediate ValueRecord trees.
 
 unsafe extern "C" fn recorder_free(ptr: *mut c_void) {
@@ -590,10 +592,10 @@ unsafe extern "C" fn disable_tracing(self_val: VALUE) -> VALUE {
     Qnil.into()
 }
 
-// Hard-pinned to the canonical CTFS multi-stream output per
-// `codetracer-specs/Recorder-CLI-Conventions.md` §4 (CTFS-only).  The
-// recorder no longer accepts a format parameter: the JSON / Binary /
-// BinaryV0 dispatch arms have been removed.  `ct print` (shipped with
+// Hard-pinned to the canonical CTFS multi-stream output: like every
+// CodeTracer recorder, this one writes CTFS only.  The recorder no longer
+// accepts a format parameter: the JSON / Binary / BinaryV0 dispatch arms
+// have been removed.  `ct print` (shipped with
 // codetracer-trace-format-nim) is the canonical way to convert a
 // recorded `*.ct` bundle into JSON or human-readable text.
 fn begin_trace(dir: &Path) -> Result<Box<dyn TraceWriter>, Box<dyn std::error::Error>> {
@@ -701,7 +703,8 @@ const MAX_STREAMING_DEPTH: usize = 10;
 /// Encode a Ruby `VALUE` directly to CBOR bytes using the streaming encoder,
 /// bypassing intermediate `ValueRecord` tree allocation.
 ///
-/// This is the M59 fast path — analogous to the Python M58 streaming encoder.
+/// This is the streaming fast path — analogous to the Python recorder's
+/// streaming encoder.
 /// Ruby objects are walked recursively and encoded via `StreamingValueEncoder`
 /// C FFI calls.
 unsafe fn encode_ruby_value_streaming(
@@ -1017,23 +1020,38 @@ unsafe fn record_variables_streaming(
 }
 
 // Legacy record_variables has been removed — replaced by
-// record_variables_streaming (M59).
+// record_variables_streaming.
+
+/// The parameters of a call being entered: the `CallRecord.args` entries,
+/// and each parameter's `(name, CBOR)` pair, which the caller registers as a
+/// step variable once the callee's entry step is open.
+#[derive(Default)]
+struct CallParams {
+    args: Vec<FullValueRecord>,
+    values: Vec<(String, Vec<u8>)>,
+}
 
 /// Streaming variant of parameter collection. Encodes each parameter value
-/// directly to CBOR bytes using the streaming encoder, registers it via
-/// `register_variable_cbor`, and returns (name, variable_id) pairs for
-/// constructing `CallRecord.args`.
-unsafe fn collect_and_register_params_streaming(
+/// directly to CBOR bytes using the streaming encoder and stages it on the
+/// writer's pending-call-args buffer (`register_call_arg`).
+///
+/// It deliberately does NOT register the values as step variables. When the
+/// `:call` hook runs, the writer's pending step is still the CALLER's
+/// call-site line, and a variable registered now would attach to that
+/// caller step. The returned `values` are registered by the caller after
+/// `register_call` and the callee's entry `register_step`, so they land on
+/// the callee's first step, where the parameters are in scope.
+unsafe fn collect_call_params_streaming(
     recorder: &mut RecorderData,
     tracer: &mut dyn TraceWriter,
     encoder: &mut StreamingValueEncoder,
     binding: VALUE,
     defined_class: VALUE,
     mid: ID,
-) -> Vec<FullValueRecord> {
+) -> CallParams {
     let method_sym = rb_id2sym(mid);
     if NIL_P(defined_class) || rb_method_boundp(defined_class, mid, 0) == 0 {
-        return Vec::new();
+        return CallParams::default();
     }
     // `Module#instance_method` and `Method#parameters` are both overridable
     // Ruby dispatch; without the parameter list there are simply no args to
@@ -1042,13 +1060,16 @@ unsafe fn collect_and_register_params_streaming(
         let method_obj = rb_funcall(defined_class, recorder.id.instance_method, 1, method_sym);
         rb_funcall(method_obj, recorder.id.parameters, 0)
     }) else {
-        return Vec::new();
+        return CallParams::default();
     };
     if !RB_TYPE_P(params_ary, rb_sys::ruby_value_type::RUBY_T_ARRAY) {
-        return Vec::new();
+        return CallParams::default();
     }
     let params_len = RARRAY_LEN(params_ary) as usize;
-    let mut result = Vec::with_capacity(params_len);
+    let mut result = CallParams {
+        args: Vec::with_capacity(params_len),
+        values: Vec::with_capacity(params_len),
+    };
     for i in 0..params_len {
         let pair = ruby_array_entry(params_ary, i);
         if !RB_TYPE_P(pair, rb_sys::ruby_value_type::RUBY_T_ARRAY) || RARRAY_LEN(pair) < 2 {
@@ -1065,8 +1086,7 @@ unsafe fn collect_and_register_params_streaming(
                 Ok(value) => encode_ruby_value_to_cbor(recorder, tracer, encoder, value),
                 Err(RubyRaised) => encode_encoding_failure(tracer, encoder),
             };
-            TraceWriter::register_variable_cbor(tracer, &name, &cbor);
-            // Stage the same CBOR bytes on the writer's pending-call-args
+            // Stage the CBOR bytes on the writer's pending-call-args
             // buffer so the next `register_call` attaches them to the
             // call record's `args` field.  Without this the CTFS call
             // record has empty `args` and the frontend's calltrace pane
@@ -1074,21 +1094,22 @@ unsafe fn collect_and_register_params_streaming(
             TraceWriter::register_call_arg(tracer, &name, &cbor);
             let var_id = TraceWriter::ensure_variable_id(tracer, &name);
             // We still need a ValueRecord for FullValueRecord in CallRecord.args.
-            // Use a lightweight None sentinel — the CBOR data is already registered
+            // Use a lightweight None sentinel — the CBOR data is staged above
             // and the reader will use CBOR for the actual value.
-            result.push(FullValueRecord {
+            result.args.push(FullValueRecord {
                 variable_id: var_id,
                 value: ValueRecord::None {
                     type_id: recorder.error_type_id,
                 },
             });
+            result.values.push((name, cbor));
         }
     }
     result
 }
 
 // Legacy collect_parameter_values / register_parameter_values have been
-// removed — replaced by collect_and_register_params_streaming (M59).
+// removed — replaced by collect_call_params_streaming.
 
 unsafe fn record_event(tracer: &mut dyn TraceWriter, path: &str, line: i64, content: &str) {
     TraceWriter::register_step(tracer, Path::new(path), Line(line));
@@ -1099,7 +1120,7 @@ unsafe extern "C" fn initialize(self_val: VALUE, out_dir: VALUE, format: VALUE) 
     let recorder_ptr = get_recorder(self_val);
     let recorder = &mut *recorder_ptr;
 
-    // CTFS-only per `Recorder-CLI-Conventions.md` §4.  The second
+    // CTFS-only (no JSON or binary output).  The second
     // positional argument is preserved for backward FFI compatibility
     // (Ruby's `rb_define_method` registered this method with arity 2)
     // but only `:ctfs` / `:ct` are accepted.  Any other format symbol
@@ -1259,9 +1280,6 @@ unsafe fn handle_traced_event(recorder: &mut Recorder, arg: *mut rb_trace_arg_t)
     // writer, and the cheapest way to keep Ruby out from under the lock is to
     // do as much as possible outside it.
     let ev: rb_event_flag_t = rb_tracearg_event_flag(arg);
-    if ((ev & RUBY_EVENT_CALL) != 0 || (ev & RUBY_EVENT_RETURN) != 0) && should_ignore_method(arg) {
-        return;
-    }
     let path = rstring_checked_or_empty(rb_tracearg_path(arg));
     let line = ruby_integer_to_i64(rb_tracearg_lineno(arg)).unwrap_or(0);
     if should_ignore_path(&path) || should_ignore_receiver(arg) {
@@ -1326,17 +1344,10 @@ unsafe fn handle_traced_event(recorder: &mut Recorder, arg: *mut rb_trace_arg_t)
             // record.
             let defined_class = rb_obj_class(self_val);
 
-            let param_args = if NIL_P(binding) {
-                Vec::new()
+            let params = if NIL_P(binding) {
+                CallParams::default()
             } else {
-                collect_and_register_params_streaming(
-                    data,
-                    writer,
-                    encoder,
-                    binding,
-                    defined_class,
-                    mid,
-                )
+                collect_call_params_streaming(data, writer, encoder, binding, defined_class, mid)
             };
 
             // Encode `self` via streaming encoder.
@@ -1370,11 +1381,11 @@ unsafe fn handle_traced_event(recorder: &mut Recorder, arg: *mut rb_trace_arg_t)
                 }
                 Err(_) => encode_encoding_failure(writer, encoder),
             };
-            TraceWriter::register_variable_cbor(writer, "self", &self_cbor);
-            // Also stage `self` as the first call arg so the frontend's
-            // calltrace pane can render the receiver alongside the method
-            // name (matches the Ruby convention of method calls being
-            // dispatched on a receiver).
+            // Stage `self` as a call arg so the frontend's calltrace pane
+            // can render the receiver alongside the method name (matches the
+            // Ruby convention of method calls being dispatched on a
+            // receiver).  It is registered as a step variable below, after
+            // the callee's entry step is open.
             TraceWriter::register_call_arg(writer, "self", &self_cbor);
 
             let self_var_id = TraceWriter::ensure_variable_id(writer, "self");
@@ -1384,21 +1395,43 @@ unsafe fn handle_traced_event(recorder: &mut Recorder, arg: *mut rb_trace_arg_t)
                     type_id: data.error_type_id,
                 },
             };
+            let CallParams {
+                args: param_args,
+                values: param_values,
+            } = params;
             let mut args = vec![self_arg];
-            if !param_args.is_empty() {
-                args.extend(param_args);
-            }
-            TraceWriter::register_step(writer, Path::new(&path), Line(line));
+            args.extend(param_args);
             let mut name = cstr_to_string(rb_id2name(mid)).unwrap_or_default();
             if class_name != "Object" {
                 name = format!("{class_name}#{name}");
             }
             let fid = TraceWriter::ensure_function_id(writer, &name, Path::new(&path), Line(line));
-            // Emit the call via register_call (the NimTraceWriter handles args
-            // through preceding register_variable_cbor calls — see lines above
-            // for `self` and per-parameter registration).  add_event is a no-op
-            // for the CTFS multi-stream backend.
+            // Call-entry ordering (CTFS frame attribution): `register_call`
+            // FIRST, then the callee's definition-line step, then the
+            // callee's variables.
+            //
+            // `MultiStreamTraceWriter.registerCall` flushes the pending step
+            // (the caller's call-site line, depth d) and records the call's
+            // `entryStep` as the NEXT step written.  So:
+            //   * a `register_step(def_line)` emitted BEFORE `register_call`
+            //     would be flushed as a caller step at depth d, and Step Over
+            //     / Reverse Step Over from the call site would stop on the
+            //     callee's `def` line;
+            //   * a variable registered before `register_call` would attach
+            //     to the caller's call-site step, showing the callee's
+            //     parameters as the caller's locals.
+            // Emitting the def-line step after the call makes it the callee's
+            // entry step (depth d + 1), and the variables registered after it
+            // attach there, where the parameters are in scope.  The call
+            // args staged above via `register_call_arg` are consumed by
+            // `register_call` itself.  `add_event` is a no-op for the CTFS
+            // multi-stream backend, hence `register_call`.
             TraceWriter::register_call(writer, fid, args);
+            TraceWriter::register_step(writer, Path::new(&path), Line(line));
+            for (param_name, param_cbor) in &param_values {
+                TraceWriter::register_variable_cbor(writer, param_name, param_cbor);
+            }
+            TraceWriter::register_variable_cbor(writer, "self", &self_cbor);
         } else if (ev & RUBY_EVENT_RETURN) != 0 {
             TraceWriter::register_step(writer, Path::new(&path), Line(line));
             let ret = rb_tracearg_return_value(arg);
@@ -1414,12 +1447,12 @@ unsafe fn handle_traced_event(recorder: &mut Recorder, arg: *mut rb_trace_arg_t)
 }
 
 // ---------------------------------------------------------------------------
-// Request / interval spans (RS-M6)
+// Request / interval spans
 // ---------------------------------------------------------------------------
 //
 // A *span* is a bounded, labeled interval of execution — an HTTP request, a
-// process, a test — appended to the container's `spans.dat` stream (spec:
-// `codetracer-specs/Trace-Files/CTFS-Request-Span-Streams.md`).  These three
+// process, a test — appended to the container's own `spans.dat` stream, which
+// the trace format defines beside the event streams.  These three
 // entry points are what `CodeTracer::Rack::Middleware` calls instead of writing
 // a `codetracer_spans.jsonl` sidecar, so a recorded request becomes a
 // *(process, thread, step range)* coordinate INSIDE the very container the
@@ -1665,32 +1698,32 @@ unsafe extern "C" fn register_span_api(self_val: VALUE, spec: VALUE) -> VALUE {
 // A *correlation marker* declares that a value crossed a boundary — a queue, a
 // socket, an IPC channel — so a debugger can pair the `send` side with the
 // `recv` side and a consumer can ask "does this recording cover span X?"
-// without decoding the event stream.  Spec:
-// `codetracer-specs/Testing/CTFS-Correlation-Marker-Contract.md` §§10, 11a and
-// `codetracer-specs/GUI/Debugging-Features/Correlation-Markers.md` §2.4.
+// without decoding the event stream.  The programmatic API below is the only
+// way to author a marker AT RECORD TIME; markers written as source comments
+// are a replay-time mechanism and are not indexed while recording.
 //
 // **Nothing about what a marker IS lives here.**  The `MarkerPayload` document,
 // the label-interning table and the `corrmark.ns` index are built once, in the
 // shared writer library, precisely so that ~20 CTFS recorders cannot drift into
-// writing payloads that are *unreadable* rather than merely degraded (§11a).
+// writing payloads that are *unreadable* rather than merely degraded.
 // These entry points marshal arguments and nothing else.
 //
 // Three properties are load-bearing and are the reason this code is shaped like
 // `register_span_api` rather than like the obvious thing:
 //
-// * **No step is minted** (§11a.6).  The marker attaches to the enclosing step.
+// * **No step is minted**.  The marker attaches to the enclosing step.
 //   That is the writer's behaviour, not ours — we simply do not call
 //   `register_step` — and `test/test_correlation_markers.rb` pins it by
 //   recording the same program with and without markers and comparing step
 //   counts.
-// * **Every Ruby value is stringified BEFORE the tracer lock is taken**
-//   (§11a.5).  `key:` is whatever the traced program passed, so rendering it is
+// * **Every Ruby value is stringified BEFORE the tracer lock is taken**.
+//   `key:` is whatever the traced program passed, so rendering it is
 //   arbitrary user code: it may raise — which with a live `MutexGuard` wedges
 //   the process forever (see the `tracer_lock` module docs) — and it may execute
 //   traced lines, which would re-enter the event hook and self-deadlock on the
 //   non-reentrant lock.  `in_event_hook` closes the second door while the
 //   conversions run and is restored on EVERY path.
-// * **Pointer + length, never a C string** (§11a.5).  A Ruby String may legally
+// * **Pointer + length, never a C string**.  A Ruby String may legally
 //   contain a NUL byte and `rb_string_value_cstr` RAISES on one — a known wedge.
 //   `value_to_string_exception_safe` reads the string's buffer directly, and the
 //   shared library's entry points take a length, so the byte survives into the
@@ -1724,7 +1757,7 @@ struct MarkerSpec {
     key_text: String,
     show_text: String,
     /// A previously interned label id.  `Some` selects the by-id path, which
-    /// is the primary one (§11a.4): a caller hoists `ensure_marker_id` out of
+    /// is the primary one: a caller hoists `ensure_marker_id` out of
     /// its hot path so the per-crossing call does no string lookup.
     marker_id: Option<u64>,
 }
@@ -1992,7 +2025,7 @@ pub extern "C" fn Init_codetracer_ruby_recorder() {
             ruby_method(record_event_api as *const ()),
             3,
         );
-        // RS-M6 span emission.  See the "Request / interval spans" section
+        // Request-span emission.  See the "Request / interval spans" section
         // above; `CodeTracer::Native` is the Ruby-side facade over these.
         rb_define_method(
             class,

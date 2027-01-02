@@ -23,7 +23,10 @@ jobs:
   # installed open-coded.
   test:
     name: Build and test (${{ matrix.label }})
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ matrix.runs-on }}
+    # Linux and macOS keep GitHub's default limit (360 minutes).
+    timeout-minutes: ${{ matrix.timeout || 360 }}
     strategy:
       fail-fast: false
       matrix:
@@ -35,30 +38,30 @@ jobs:
             runs-on: [self-hosted, aarch64-darwin]
             flavor: nix
           - label: windows
-            runs-on: [self-hosted, Windows, X64, dev-env-ready]
+            # The ephemeral Windows class: each job gets a fresh Windows 11
+            # machine, and env.ps1 provisions the toolchain from scratch. The
+            # class is named as one value; the label array used before
+            # selected the persistent Windows runners. A hung setup ends at
+            # 100 minutes instead of GitHub's 360.
+            runs-on: eph-win-x64
+            timeout: 100
             flavor: windows-diy
     steps:
       - uses: actions/checkout@v4
 
-      - name: Generate CI token
-        id: app-token
-        uses: actions/create-github-app-token@v1
-        with:
-          app-id: ${{ secrets.CI_TOKEN_PROVIDER_APP_ID }}
-          private-key: ${{ secrets.CI_TOKEN_PROVIDER_PRIVATE_KEY }}
-          owner: metacraft-labs
-
       - name: Setup dev env
         uses: metacraft-labs/metacraft-github-actions/setup-dev-env@dev
         with:
+          # Refuse a sibling-repos entry that overrides a revision repro.lock pins:
+          # the two lists must agree, or the build is not the locked one.
+          on-lock-override: error
           env-flavor: ${{ matrix.flavor }}
-          gh-token: ${{ steps.app-token.outputs.token }}
           # Trust and populate the org Attic cache. The repo already has
           # these variables and the ATTIC_TOKEN secret; without them every
           # job rebuilds or re-downloads the closure from cache.nixos.org.
           substituters: ${{ vars.SUBSTITUTERS }}
           trusted-public-keys: ${{ vars.TRUSTED_PUBLIC_KEYS }}
-          attic-token: ${{ secrets.ATTIC_TOKEN }}
+          attic-token: ${{ github.event_name != 'pull_request' && (secrets.ATTIC_PULL_TOKEN || secrets.ATTIC_TOKEN) || secrets.ATTIC_PULL_TOKEN }}
           attic-cache: ${{ vars.ATTIC_CACHE }}
           attic-endpoint: ${{ vars.ATTIC_ENDPOINT }}
 
@@ -101,27 +104,22 @@ jobs:
   benchmark:
     # `nixos`: keeps benchmark numbers on the persistent NixOS hosts rather than
     # varying across ephemeral containers; not a dedicated benchmark runner.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, nixos]
     steps:
       - uses: actions/checkout@v4
 
-      - name: Generate CI token
-        id: app-token
-        uses: actions/create-github-app-token@v1
-        with:
-          app-id: ${{ secrets.CI_TOKEN_PROVIDER_APP_ID }}
-          private-key: ${{ secrets.CI_TOKEN_PROVIDER_PRIVATE_KEY }}
-          owner: metacraft-labs
-
       - name: Setup dev env
         uses: metacraft-labs/metacraft-github-actions/setup-dev-env@dev
         with:
+          # Refuse a sibling-repos entry that overrides a revision repro.lock pins:
+          # the two lists must agree, or the build is not the locked one.
+          on-lock-override: error
           env-flavor: nix
-          gh-token: ${{ steps.app-token.outputs.token }}
           # Attic cache: see the build-and-test job.
           substituters: ${{ vars.SUBSTITUTERS }}
           trusted-public-keys: ${{ vars.TRUSTED_PUBLIC_KEYS }}
-          attic-token: ${{ secrets.ATTIC_TOKEN }}
+          attic-token: ${{ github.event_name != 'pull_request' && (secrets.ATTIC_PULL_TOKEN || secrets.ATTIC_TOKEN) || secrets.ATTIC_PULL_TOKEN }}
           attic-cache: ${{ vars.ATTIC_CACHE }}
           attic-endpoint: ${{ vars.ATTIC_ENDPOINT }}
 
@@ -196,27 +194,22 @@ jobs:
 
   nix-build:
     name: Verify nix flake packages build
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@v4
 
-      - name: Generate CI token
-        id: app-token
-        uses: actions/create-github-app-token@v1
-        with:
-          app-id: ${{ secrets.CI_TOKEN_PROVIDER_APP_ID }}
-          private-key: ${{ secrets.CI_TOKEN_PROVIDER_PRIVATE_KEY }}
-          owner: metacraft-labs
-
       - name: Setup dev env
         uses: metacraft-labs/metacraft-github-actions/setup-dev-env@dev
         with:
+          # Refuse a sibling-repos entry that overrides a revision repro.lock pins:
+          # the two lists must agree, or the build is not the locked one.
+          on-lock-override: error
           env-flavor: nix
-          gh-token: ${{ steps.app-token.outputs.token }}
           # Attic cache: see the build-and-test job.
           substituters: ${{ vars.SUBSTITUTERS }}
           trusted-public-keys: ${{ vars.TRUSTED_PUBLIC_KEYS }}
-          attic-token: ${{ secrets.ATTIC_TOKEN }}
+          attic-token: ${{ github.event_name != 'pull_request' && (secrets.ATTIC_PULL_TOKEN || secrets.ATTIC_TOKEN) || secrets.ATTIC_PULL_TOKEN }}
           attic-cache: ${{ vars.ATTIC_CACHE }}
           attic-endpoint: ${{ vars.ATTIC_ENDPOINT }}
 

@@ -5,8 +5,8 @@
 #   The checked-in contract between this recorder and the `ct` launcher, read
 #   at test time by the shared end-to-end driver
 #   `codetracer/ci/test/launcher-recorder-e2e.sh`
-#   (design: codetracer-specs/Testing/Launcher-Recorder-Compatibility-Tests.md
-#   §5.6; this edge is milestone LRC-4, the schema is LRC-2's).
+#   (every recorder repo carries a file of this schema; this is the ruby
+#   recorder's).
 #
 #   The driver builds the real launcher, the real desktop core and this
 #   recorder, stages the real `codetracer-desktop` component bundle, and then
@@ -64,7 +64,7 @@
 #
 #   KNOWN DISCREPANCY, recorded rather than papered over: this recorder's own
 #   `--help` says `--out-dir` "defaults to ./ct-traces", which is what
-#   Recorder-CLI-Conventions.md §3 documents as the convention -- but the code
+#   the recorder CLI convention shared by all recorders documents -- but the code
 #   above defaults to `Dir.pwd`, and `tests/verify-cli-convention-no-silent-skip.sh`
 #   only checks that the string `--out-dir` appears in the help text, so the two
 #   have drifted.  This file describes what the recorder DOES; making the code

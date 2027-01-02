@@ -57,9 +57,7 @@
   {
     "Call": {
       "function_id": 0,
-      "args": [
-
-      ]
+      "args": []
     }
   },
   {
@@ -114,33 +112,7 @@
     "VariableName": "self"
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
     "VariableName": "n"
-  },
-  {
-    "Value": {
-      "variable_id": 1,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": -3
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 9
-    }
   },
   {
     "Function": {
@@ -173,6 +145,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 9
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 1,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": -3
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 1,
       "place": -1
@@ -184,9 +182,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -270,32 +266,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 1,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 0
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 9
-    }
-  },
-  {
     "Call": {
       "function_id": 1,
       "args": [
@@ -319,6 +289,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 9
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 1,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 0
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 1,
       "place": -1
@@ -330,9 +326,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -429,32 +423,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 1,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 7
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 9
-    }
-  },
-  {
     "Call": {
       "function_id": 1,
       "args": [
@@ -478,6 +446,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 9
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 1,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 7
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 1,
       "place": -1
@@ -489,9 +483,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -604,32 +596,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 1,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 8
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 9
-    }
-  },
-  {
     "Call": {
       "function_id": 1,
       "args": [
@@ -653,6 +619,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 9
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 1,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 8
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 1,
       "place": -1
@@ -664,9 +656,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -779,22 +769,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 21
-    }
-  },
-  {
     "Function": {
       "path_id": 1,
       "line": 21,
@@ -814,6 +788,22 @@
           }
         }
       ]
+    }
+  },
+  {
+    "Step": {
+      "path_id": 1,
+      "line": 21
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
     }
   },
   {
@@ -904,9 +894,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -935,9 +923,7 @@
       "value": {
         "kind": "Sequence",
         "type_id": 6,
-        "elements": [
-
-        ],
+        "elements": [],
         "is_slice": false
       }
     }
@@ -964,9 +950,7 @@
       "value": {
         "kind": "Sequence",
         "type_id": 6,
-        "elements": [
-
-        ],
+        "elements": [],
         "is_slice": false
       }
     }
@@ -983,9 +967,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -1005,9 +987,7 @@
       "value": {
         "kind": "Sequence",
         "type_id": 6,
-        "elements": [
-
-        ],
+        "elements": [],
         "is_slice": false
       }
     }
@@ -1034,9 +1014,7 @@
       "value": {
         "kind": "Sequence",
         "type_id": 6,
-        "elements": [
-
-        ],
+        "elements": [],
         "is_slice": false
       }
     }
@@ -1063,9 +1041,7 @@
       "value": {
         "kind": "Sequence",
         "type_id": 6,
-        "elements": [
-
-        ],
+        "elements": [],
         "is_slice": false
       }
     }
@@ -1115,9 +1091,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -1193,9 +1167,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -1342,9 +1314,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -1430,9 +1400,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -1599,9 +1567,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -1697,9 +1663,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -1905,32 +1869,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 1,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 3
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 33
-    }
-  },
-  {
     "Function": {
       "path_id": 1,
       "line": 33,
@@ -1961,6 +1899,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 33
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 1,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 3
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 1,
       "place": -1
@@ -1972,9 +1936,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -2024,9 +1986,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -2046,9 +2006,7 @@
       "value": {
         "kind": "Sequence",
         "type_id": 6,
-        "elements": [
-
-        ],
+        "elements": [],
         "is_slice": false
       }
     }
@@ -2075,9 +2033,7 @@
       "value": {
         "kind": "Sequence",
         "type_id": 6,
-        "elements": [
-
-        ],
+        "elements": [],
         "is_slice": false
       }
     }
@@ -2133,9 +2089,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -2216,9 +2170,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -2309,9 +2261,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -2431,33 +2381,7 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
     "VariableName": "cmd"
-  },
-  {
-    "Value": {
-      "variable_id": 6,
-      "value": {
-        "kind": "String",
-        "type_id": 3,
-        "text": "start"
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 42
-    }
   },
   {
     "Function": {
@@ -2490,6 +2414,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 42
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 6,
+      "value": {
+        "kind": "String",
+        "type_id": 3,
+        "text": "start"
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 6,
       "place": -1
@@ -2501,9 +2451,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -2584,32 +2532,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 6,
-      "value": {
-        "kind": "String",
-        "type_id": 3,
-        "text": "other"
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 42
-    }
-  },
-  {
     "Call": {
       "function_id": 4,
       "args": [
@@ -2633,6 +2555,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 42
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 6,
+      "value": {
+        "kind": "String",
+        "type_id": 3,
+        "text": "other"
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 6,
       "place": -1
@@ -2644,9 +2592,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -2727,32 +2673,6 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
-    "Value": {
-      "variable_id": 6,
-      "value": {
-        "kind": "Int",
-        "type_id": 0,
-        "i": 2
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 42
-    }
-  },
-  {
     "Call": {
       "function_id": 4,
       "args": [
@@ -2776,6 +2696,32 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 42
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 6,
+      "value": {
+        "kind": "Int",
+        "type_id": 0,
+        "i": 2
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 6,
       "place": -1
@@ -2787,9 +2733,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -2870,50 +2814,7 @@
     }
   },
   {
-    "Value": {
-      "variable_id": 0,
-      "value": {
-        "kind": "Raw",
-        "type_id": 5,
-        "r": "main"
-      }
-    }
-  },
-  {
     "VariableName": "values"
-  },
-  {
-    "Value": {
-      "variable_id": 7,
-      "value": {
-        "kind": "Sequence",
-        "type_id": 6,
-        "elements": [
-          {
-            "kind": "String",
-            "type_id": 3,
-            "text": "ok"
-          },
-          {
-            "kind": "String",
-            "type_id": 3,
-            "text": "flaky"
-          },
-          {
-            "kind": "String",
-            "type_id": 3,
-            "text": "done"
-          }
-        ],
-        "is_slice": false
-      }
-    }
-  },
-  {
-    "Step": {
-      "path_id": 1,
-      "line": 54
-    }
   },
   {
     "Function": {
@@ -2963,6 +2864,49 @@
     }
   },
   {
+    "Step": {
+      "path_id": 1,
+      "line": 54
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 0,
+      "value": {
+        "kind": "Raw",
+        "type_id": 5,
+        "r": "main"
+      }
+    }
+  },
+  {
+    "Value": {
+      "variable_id": 7,
+      "value": {
+        "kind": "Sequence",
+        "type_id": 6,
+        "elements": [
+          {
+            "kind": "String",
+            "type_id": 3,
+            "text": "ok"
+          },
+          {
+            "kind": "String",
+            "type_id": 3,
+            "text": "flaky"
+          },
+          {
+            "kind": "String",
+            "type_id": 3,
+            "text": "done"
+          }
+        ],
+        "is_slice": false
+      }
+    }
+  },
+  {
     "BindVariable": {
       "variable_id": 7,
       "place": -1
@@ -2974,9 +2918,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -3122,9 +3064,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -3171,9 +3111,7 @@
       "value": {
         "kind": "Sequence",
         "type_id": 6,
-        "elements": [
-
-        ],
+        "elements": [],
         "is_slice": false
       }
     }
@@ -3193,9 +3131,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -3258,9 +3194,7 @@
       "value": {
         "kind": "Sequence",
         "type_id": 6,
-        "elements": [
-
-        ],
+        "elements": [],
         "is_slice": false
       }
     }
@@ -3324,9 +3258,7 @@
       "value": {
         "kind": "Sequence",
         "type_id": 6,
-        "elements": [
-
-        ],
+        "elements": [],
         "is_slice": false
       }
     }
@@ -3343,9 +3275,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -3507,9 +3437,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -3814,9 +3742,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
@@ -3982,9 +3908,7 @@
       "pass_by": "Value",
       "from": {
         "kind": "Compound",
-        "data": [
-
-        ]
+        "data": []
       }
     }
   },
